@@ -129,6 +129,62 @@ vorschalten, bei Cloudflare Access eine Anmeldung.
 
 ---
 
+## Weg C – Echte Android-App (APK)
+
+Eine installierbare APK. Alle Dateien liegen **in der App**, sie braucht weder
+Browser noch Server. Gebaut wird sie bei GitHub.
+
+### Bauen lassen
+
+1. `github.com/Draxxter66/weltenbuch-pwa` → **Actions** → *Android-APK*
+2. Rechts **Run workflow** → *Run workflow* (Branch `main`)
+3. Nach 6–10 Minuten ist der Lauf grün. Unten unter *Artifacts*:
+   **weltenbuch-apk** herunterladen (eine ZIP mit `app-release.apk`)
+
+### Installieren
+
+1. ZIP entpacken, die `app-release.apk` antippen
+2. Android fragt nach der Erlaubnis für „Unbekannte Quellen" → erlauben
+3. Installieren
+
+### Was die App besser kann als der Browser
+
+**Anbieter ohne CORS.** Im Browser darf kein Skript einen fremden Server rufen,
+wenn der Anbieter es nicht erlaubt — er schickt zuerst ein OPTIONS und gibt auf.
+In der App geht die Anfrage über Java, dort gibt es diese Prüfung nicht.
+Anbieter, die nur POST erlauben (etwa silkcompute), funktionieren deshalb
+**nur in der APK**, nicht auf der Webseite.
+
+### Der feste Signaturschlüssel
+
+Der Bau erzeugt beim ersten Lauf einen Schlüssel (`app/keystore/weltenbuch.jks`)
+und legt ihn ins Repo. Jeder weitere Bau signiert mit demselben Schlüssel.
+
+**Warum das wichtig ist:** Ohne festen Schlüssel hätte jeder Bau eine andere
+Unterschrift. Android verweigert dann das Drüberinstallieren („App wurde nicht
+installiert"), du müsstest deinstallieren — und der Spielstand wäre weg. Mit
+festem Schlüssel installiert die neue APK einfach über die alte, alle Welten
+bleiben.
+
+Der Schlüssel ist bewusst nicht geheim: Er schützt keine Daten vor anderen
+Apps, sondern nur davor, dass ein Update die eigenen Daten verwirft.
+
+### Updates
+
+Jede Änderung braucht einen neuen Bau — anders als bei der Webseite, die sich
+selbst aktualisiert. Der Spielstand bleibt dabei erhalten (gleiche App-Kennung
+`de.draxxter66.weltenbuch`).
+
+### Was die App nicht kann
+
+- **Kein Selbst-Update.** Neue Fassung = neuer Bau.
+- **Eigener Speicher.** Welten aus dem Browser sind nicht da; Umzug über
+  *Optionen → Daten*.
+- **Kein Streaming beim Schreiben.** Der Text erscheint am Stück statt
+  mitzuwachsen — die Antwort ist dieselbe.
+
+---
+
 ## Was sich am Code geändert hat
 
 | Datei | Zweck |

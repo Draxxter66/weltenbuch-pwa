@@ -1,0 +1,12 @@
+{
+  "appId": "de.draxxter66.weltenbuch",
+  "appName": "Weltenbuch",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
