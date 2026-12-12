@@ -1,0 +1,96 @@
+name: Android-APK
+
+# Nur auf Zuruf – nicht bei jedem Push. Ein Bau kostet einige Minuten, und die
+# Web-Fassung wird ohnehin getrennt veröffentlicht (dev/publish.sh).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Quellen holen
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Fester Signaturschlüssel.
+      #
+      # Ohne ihn erzeugt jeder Bau einen neuen Debug-Schlüssel, Android
+      # verweigert das Drüberinstallieren und der Spielstand wäre weg.
+      # Der Schlüssel liegt deshalb im Repo: Er ist öffentlich und schützt
+      # nicht vor fremden Apps, sondern nur davor, dass ein Update die eigenen
+      # Daten verwirft. Die Kennwörter sind entsprechend bekannt.
+      - name: Signaturschlüssel sicherstellen
+        run: |
+          set -e
+          KSTORE="app/keystore/weltenbuch.jks"
+          if [ -f "$KSTORE" ]; then
+            echo "Schlüssel vorhanden – wird wiederverwendet."
+            exit 0
+          fi
+          mkdir -p app/keystore
+          keytool -genkeypair -v \
+            -keystore "$KSTORE" \
+            -alias weltenbuch \
+            -keyalg RSA -keysize 2048 -validity 10950 \
+            -storepass weltenbuch-signatur \
+            -keypass weltenbuch-signatur \
+            -dname "CN=Weltenbuch, O=Weltenbuch, C=DE"
+          git config user.name 'Weltenbuch-Bau'
+          git config user.email 'bau@localhost'
+          git add app/keystore/weltenbuch.jks
+          git commit -m 'Signaturschlüssel für die App'
+          git push
+
+      - name: Webdateien einsammeln
+        run: |
+          set -e
+          mkdir -p app/www/icons app/www/art
+          for f in index.html script.js style.css config.js manifest.webmanifest; do
+            cp "$f" "app/www/$f"
+          done
+          cp icons/*.png app/www/icons/
+          cp art/*.png app/www/art/
+
+      - name: Hülle installieren
+        working-directory: app
+        run: |
+          set -e
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: APK bauen und signieren
+        working-directory: app
+        run: |
+          set -e
+          chmod +x android/gradlew
+          cd android
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$PWD/../keystore/weltenbuch.jks" \
+            -Pandroid.injected.signing.store.password=weltenbuch-signatur \
+            -Pandroid.injected.signing.key.alias=weltenbuch \
+            -Pandroid.injected.signing.key.password=weltenbuch-signatur
+
+      - name: APK bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: weltenbuch-apk
+          path: app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

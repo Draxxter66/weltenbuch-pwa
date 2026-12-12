@@ -85,7 +85,7 @@
         </button>
       </nav>
 
-      <footer class="version">v0.4 · alle Daten bleiben lokal</footer>
+      <footer class="version">v0.5 · alle Daten bleiben lokal</footer>
     </section>
 
     <!-- ───────── Welt generieren ───────── -->
@@ -1218,7 +1218,13 @@
     // nach einer Aktualisierung gesucht, und sobald eine übernimmt, lädt die
     // Seite sich genau einmal neu. Läuft kein Server, findet er nichts – dann
     // bleibt alles, wie es ist.
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    // In der eingepackten App (Capacitor) liegen alle Dateien schon im Gerät –
+    // ein Service Worker hätte dort nichts zu tun und würde nur Anfragen
+    // abfangen. Deshalb nur im Browser registrieren.
+    const eingepackt = !!(window.Capacitor && window.Capacitor.isNativePlatform
+      && window.Capacitor.isNativePlatform());
+
+    if (!eingepackt && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
       const schonNeu = sessionStorage.getItem('fassung-gewechselt') === '1';
 
       navigator.serviceWorker.addEventListener('controllerchange', () => {

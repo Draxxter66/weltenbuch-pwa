@@ -1015,13 +1015,127 @@ const Ai = (() => {
    * Anbieter hat also gar nicht geantwortet – meist blockiert er Anfragen aus
    * dem Browser (CORS), manchmal fehlt das Netz oder die URL stimmt nicht.
    */
+  /**
+   * Läuft die App eingepackt (Capacitor)? Dann kann sie CORS umgehen.
+   * Gibt das native HTTP-Plugin zurück oder null im Browser.
+   */
+  function nativeHttp() {
+    const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+    const http = cap && cap.Plugins ? cap.Plugins.CapacitorHttp : null;
+    return http && typeof http.request === 'function' ? http : null;
+  }
+
+  /**
+   * Anfrage nativ über Android schicken (CapacitorHttp).
+   *
+   * Im Browser darf kein Skript einen fremden Server rufen, wenn der Anbieter
+   * es nicht erlaubt (CORS): Der Browser schickt zuerst ein OPTIONS, bekommt
+   * eine Abfuhr und verwirft die eigentliche Anfrage. In der eingepackten App
+   * geht die Anfrage stattdessen über Java – dort gibt es kein CORS. Anbieter,
+   * die nur POST erlauben (etwa silkcompute), werden damit nutzbar.
+   *
+   * Zurück kommt ein Ersatz für `Response`, gerade so viel wie die Aufrufer
+   * brauchen: ok, status, headers.get, text, json. `body` bleibt null – der
+   * Aufrufer liest die Antwort dann als Ganzes statt als Strom (kein
+   * mitwachsender Text in der App, aber dieselbe Antwort).
+   */
+  async function nativeFetch(http, url, options) {
+    const method = String(options.method || 'GET').toUpperCase();
+    const answer = await http.request({
+      url,
+      method,
+      headers: options.headers || {},
+      data: options.body === undefined ? undefined : options.body,
+    });
+
+    const status = Number(answer.status) || 0;
+    const raw = answer.data;
+    const text = typeof raw === 'string'
+      ? raw
+      : (raw === undefined || raw === null ? '' : JSON.stringify(raw));
+
+    const lookup = {};
+    for (const [name, value] of Object.entries(answer.headers || {})) {
+      lookup[String(name).toLowerCase()] = String(value);
+    }
+
+    /**
+     * Nativ kommt die Antwort immer als Ganzes an – auch wenn ein
+     * Ereignisstrom angefordert war. Die data:-Zeilen werden hier zu einer
+     * normalen Antwort zusammengesetzt, damit die Aufrufer (chatStream) ohne
+     * Sonderweg denselben Text bekommen. Nur der mitwachsende Text beim
+     * Schreiben fehlt dann; das Ergebnis ist dasselbe.
+     */
+    const sse = /text\/event-stream/i.test(lookup['content-type'] || '');
+    let body = text;
+    if (sse) {
+      let inhalt = '';
+      let gedanke = '';
+      let finish = '';
+      for (const line of String(text).split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        let teil = null;
+        try {
+          teil = JSON.parse(payload);
+        } catch {
+          continue;
+        }
+        const choice = teil?.choices?.[0];
+        if (!choice) continue;
+        const stueck = choice.delta?.content ?? choice.message?.content;
+        const kopf = choice.delta?.reasoning_content ?? choice.delta?.reasoning;
+        if (typeof kopf === 'string') gedanke += kopf;
+        if (typeof stueck === 'string') inhalt += stueck;
+        if (choice.finish_reason) finish = String(choice.finish_reason);
+      }
+      body = JSON.stringify({
+        choices: [{
+          message: { content: inhalt, reasoning_content: gedanke },
+          finish_reason: finish || (inhalt ? 'stop' : ''),
+        }],
+      });
+    }
+
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      url: answer.url || url,
+      body: null,
+      headers: { get: (name) => (lookup[String(name).toLowerCase()] ?? null) },
+      text: async () => body,
+      json: async () => JSON.parse(body),
+    };
+  }
+
   async function net(url, options, label) {
+    // In der App über Java: dort gibt es kein CORS. Anbieter, die Anfragen aus
+    // dem Browser verbieten, funktionieren so trotzdem.
+    const http = nativeHttp();
+    if (http) {
+      try {
+        return await nativeFetch(http, url, options || {});
+      } catch (error) {
+        const host = hostOf(url);
+        const failure = fail(
+          `${label ? `${label}: ` : ''}keine Verbindung zu ${host} – ${(error && error.message) || error} (Adresse: ${url})`,
+        );
+        failure.network = true;
+        failure.host = host;
+        failure.url = url;
+        failure.cause = error;
+        throw failure;
+      }
+    }
+
     try {
       return await fetch(url, options);
     } catch (error) {
       const host = hostOf(url);
       let hint =
-        'Die Antwort hat den Browser nie erreicht. Prüfe die Internetverbindung, die Adresse und den Schlüssel. Manche Anbieter verbieten direkte Anfragen aus dem Browser (CORS) – dann hilft nur eine Weiterleitung (eigener Proxy).';
+        'Die Antwort hat den Browser nie erreicht. Prüfe die Internetverbindung, die Adresse und den Schlüssel. Manche Anbieter verbieten direkte Anfragen aus dem Browser (CORS) – in der installierten App geht es trotzdem, im Browser hilft nur eine Weiterleitung (eigener Proxy).';
       if (/openai\.com/i.test(host)) {
         hint =
           'OpenAI erlaubt keine direkten Anfragen aus dem Browser. Trage als Bild-Basis-URL einen Anbieter ein, der das erlaubt (z. B. https://openrouter.ai/api/v1), oder nutze eine eigene Weiterleitung.';
