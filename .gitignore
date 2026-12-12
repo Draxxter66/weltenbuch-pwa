@@ -13,5 +13,17 @@ art/probe/
 .vscode/
 .DS_Store
 
+# Zwischenstände des Baus (dev/apk.js legt sie ab)
+dev/_weltenbuch-artefakt.zip
+dev/_bau.json
+dev/_runs.json
+dev/_pub/
+
+# Die App-Hülle wird nicht gebaut, sondern nur ihre Vorlagen gepflegt:
+# www/ entsteht beim Bau, android/ erzeugt Capacitor selbst.
+app/www/
+app/android/
+app/node_modules/
+
 # Schlüssel gehören nie ins Repo: config.js bleibt leer,
 # der Key steht in den Optionen im localStorage des Geräts.
