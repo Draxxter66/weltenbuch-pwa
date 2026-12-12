@@ -146,14 +146,34 @@ const Settings = (() => {
     return url;
   }
 
-  /** Key eines Endpunkts – Bild greift auf den Text-Key zurück */
-  function keyFor(settings, kind) {
-    const own = String(settings[kind]?.apiKey || '').trim();
-    if (own) return own;
-    return kind === 'image' ? String(settings.text?.apiKey || '').trim() : '';
+  /**
+   * Schlüssel säubern.
+   *
+   * Wer einen Key aus einer Anleitung kopiert, nimmt oft „Bearer " oder
+   * Anführungszeichen mit. `headerValue()` wirft danach das Leerzeichen weg,
+   * und beim Anbieter kommt „Bearersk-or-…" an. Der sieht darin keinen
+   * Schlüssel und antwortet mit „Missing Authentication header" – das klingt
+   * nach fehlender Anmeldung, ist aber eine kaputte Kopie.
+   */
+  function cleanKey(raw) {
+    let key = String(raw || '').trim();
+    // Anführungszeichen außen abziehen (auch mehrfach)
+    key = key.replace(/^['"`]+|['"`]+$/g, '');
+    // „Bearer " davor gehört nicht zum Schlüssel – auch doppelt oder dreifach
+    while (/^bearer\s+/i.test(key)) key = key.replace(/^bearer\s+/i, '');
+    // Schlüssel enthalten keine Leerzeichen – ein eingefügtes Zeilenende auch nicht
+    key = key.replace(/\s+/g, '');
+    return key;
   }
 
-  return { DEFAULTS, load, save, clear, clone, normalizeUrl, keyFor };
+  /** Key eines Endpunkts – Bild greift auf den Text-Key zurück */
+  function keyFor(settings, kind) {
+    const own = cleanKey(settings[kind]?.apiKey);
+    if (own) return own;
+    return kind === 'image' ? cleanKey(settings.text?.apiKey) : '';
+  }
+
+  return { DEFAULTS, load, save, clear, clone, normalizeUrl, keyFor, cleanKey };
 })();
 
 /* ═══════════════════ Endpunkt-Profile ═══════════════════ */
@@ -952,11 +972,39 @@ const Ai = (() => {
         limit.status = response.status;
         throw limit;
       }
-      const error = fail(detail);
+      const error = fail(deuteAuth(detail, response.status));
       error.status = response.status;
       throw error;
     }
     return data;
+  }
+
+  /**
+   * Zwei Anbieter, zwei Bedeutungen – beide klingen gleich harmlos:
+   *
+   * OpenAI: „Missing bearer or basic authentication in header" – es kam gar
+   * kein Schlüssel mit. Klingt nach einem Fehler des Anbieters, meint aber:
+   * Hier ist keiner angemeldet.
+   *
+   * OpenRouter: „Missing Authentication header" – es kam etwas mit, das kein
+   * Schlüssel ist (Anführungszeichen, „Bearer" doppelt, Leerzeichen mitten
+   * drin). Klingt nach fehlender Anmeldung, meint aber: falsch kopiert.
+   */
+  function deuteAuth(detail, status) {
+    if (status !== 401) return detail;
+    const text = String(detail || '');
+
+    // Erst die engere Fassung prüfen: Sie nennt den Kopierfehler.
+    if (/missing authentication header/i.test(text)) {
+      return 'Der Schlüssel kam unbrauchbar an – der Anbieter erkennt ihn nicht als Schlüssel. '
+        + 'Prüfe unter Optionen, ob er vollständig eingefügt ist: ohne „Bearer" davor, '
+        + 'ohne Anführungszeichen drumherum und ohne Leerzeichen mittendrin.';
+    }
+    if (/missing (bearer|basic)|authentication in header/i.test(text)) {
+      return 'Kein Schlüssel gesendet – der Endpunkt verlangt eine Anmeldung. '
+        + 'Prüfe unter Optionen, ob für diesen Bereich (Text / Bild) ein Schlüssel steht.';
+    }
+    return detail;
   }
 
   /** Zusatz-Header aus dem JSON-Feld lesen – leer heißt: keine */
@@ -1759,10 +1807,61 @@ const Ai = (() => {
    * Gleiche), 'openai' = /images/generations, 'chat' = /chat/completions mit
    * modalities, 'auto' = der Reihe nach alle drei.
    */
+  /**
+   * Bildet die Lage ab, bevor eine Anfrage hinausgeht.
+   * Zwei Fälle sehen von außen gleich aus, sind aber verschieden: Fehlt der
+   * Schlüssel, antwortet die Vorgabe api.openai.com mit „Missing bearer or
+   * basic authentication in header" – das klingt, als hätte der eingestellte
+   * Anbieter etwas gegen uns. In Wahrheit ging die Anfrage nie dorthin.
+   * Gibt einen Satz zurück, der den Ort nennt, oder '' wenn alles passt.
+   */
+  function imageSetupError(settings) {
+    const base = Settings.normalizeUrl(settings.image?.baseUrl);
+    const host = hostOf(base);
+    const key = Settings.keyFor(settings, 'image');
+    const ownKey = Settings.cleanKey(settings.image?.apiKey);
+
+    if (!key) {
+      return `Kein Bild-Schlüssel hinterlegt – die Anfrage ginge an ${host || 'unbekannt'} und käme dort ohne Anmeldung an. `
+        + 'Bilder brauchen einen eigenen Schlüssel: Optionen → Bild.';
+    }
+
+    // Jeder Anbieter hat seine eigene Schlüsselform. Ein Schlüssel vom falschen
+    // Dienst sieht für den Anbieter aus wie gar keiner – er antwortet mit
+    // „Missing Authentication header", und man sucht am falschen Ende.
+    // Nur prüfen, wo die Form bekannt ist; sonst gilt „im Zweifel senden".
+    if (/(^|\.)openrouter\.ai$/i.test(host) && !/^sk-or-/i.test(key)) {
+      return `Der Schlüssel passt nicht zu ${host}: OpenRouter-Schlüssel beginnen mit „sk-or-". `
+        + 'Unter Optionen → Bild steht gerade ein Schlüssel in einer anderen Form – '
+        + 'vermutlich der Text-Schlüssel. Trage dort den OpenRouter-Schlüssel ein.';
+    }
+    if (/(^|\.)openai\.com$/i.test(host) && !/^sk-/i.test(key)) {
+      return `Der Schlüssel passt nicht zu ${host}: OpenAI-Schlüssel beginnen mit „sk-". `
+        + 'Prüfe unter Optionen → Bild, ob dort der richtige Schlüssel steht.';
+    }
+
+    // Bild und Text werden getrennt eingestellt. Wer den Text-Endpunkt umstellt
+    // und das Bildfeld vergisst, schickt seinen fremden Schlüssel an OpenAI.
+    // Nur dann warnen: Steht unter „Bild" ein eigener Schlüssel, hat sich
+    // jemand das Feld angesehen – die Vorgabe darf dann bleiben.
+    const textHost = hostOf(Settings.normalizeUrl(settings.text?.baseUrl));
+    if (!ownKey && textHost && host && textHost !== host && /(^|\.)openai\.com$/i.test(host)) {
+      return `Bilder gehen an ${host} (die Vorgabe), der Text-Endpunkt ist ${textHost}. `
+        + 'Die beiden Felder sind getrennt – trage unter Optionen → Bild die Bildadresse ein.';
+    }
+
+    return '';
+  }
+
   async function image(settings, prompt) {
     const base = Settings.normalizeUrl(settings.image.baseUrl);
     if (!base) throw fail('Bild-URL fehlt oder ist ungültig');
     if (!settings.image.model) throw fail('Kein Bild-Modell eingetragen');
+
+    // Erst prüfen, dann senden: eine Anfrage, die nur eine Absage einbringt,
+    // verdeckt die eigentliche Ursache.
+    const setup = imageSetupError(settings);
+    if (setup) throw fail(setup);
 
     const way = String(settings.image.transport || 'auto');
     const tries = way === 'auto' ? ['or', 'openai', 'chat'] : [way];
