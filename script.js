@@ -135,6 +135,11 @@ const Settings = (() => {
     const url = String(raw || '')
       .replace(/[\u200B-\u200D\uFEFF]/g, '')
       .replace(/[^\x21-\x7E]/g, '')
+      .replace(/\/+$/, '')
+      // Wer die volle Adresse aus der Anbieter-Doku einträgt, meint die Basis
+      // darunter. Ohne dieses Kürzen hängt jeder Weg seinen Teil noch einmal
+      // an und es entsteht „/v1/chat/completions/chat/completions" (404).
+      .replace(/\/(chat\/completions|completions|models|images\/generations)$/i, '')
       .replace(/\/+$/, '');
     if (!url) return '';
     if (!/^https?:\/\//i.test(url)) return '';
@@ -7230,6 +7235,8 @@ const World = (() => {
           since: Number.isFinite(Number(p?.since)) ? Math.max(0, Math.round(Number(p.since))) : null,
           // Eigener Geldbeutel. Ohne ihn erschafft jeder Verkauf Geld aus dem
           // Nichts: Was der Spieler einnimmt, muss der Händler hergeben.
+          // Obergrenze gibt es keine – ein Fürst darf reicher sein als ein
+          // Krämer. Nur Negatives und Unbekanntes fallen auf 0.
           purse: (() => {
             const raw = Number(p?.purse);
             return Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : 0;
@@ -7679,7 +7686,7 @@ const World = (() => {
       '  "places": [{"name": "...", "kind": "Siedlung | Bauwerk | Gelände | ...", "region": "Name der Region", "cell": {"x": 0, "y": 0}, "description": "..."}],',
       '  "landmarks": [{"name": "...", "kind": "Bauwerk | Ruine | Gelände | Denkmal | Schauplatz | ...", "region": "Name der Region", "place": "Name des nächstgelegenen Ortes", "cell": {"x": 0, "y": 0}, "description": "...", "known": true}],',
       '  "atlas": {"seed": 0, "params": {"continents": 0.55, "mountains": 0.55, "rivers": 0.5, "seaLevel": 0.42, "warmBias": 0, "moistureBias": 0}, "biomes": ["wald", "wiese"], "custom": [{"id": "kristallfeld", "near": "fels", "name": "Kristallfeld", "color": "#7fd8e8", "weather": "splitterndes Knirschen, Licht wie unter Wasser", "mark": "rock", "share": 1, "demand": {"axis": "boden", "rank": 1, "reason": "scharfkantige Kristalle"}}], "anomalies": [{"x": 0, "y": 0, "radius": 2, "biome": "magiebrache", "reason": "warum dieser Ort anders ist"}], "pass": {"meer": {"axis": "wasser", "rank": 2, "reason": "offene See"}}}',
-      '  "persons": [{"label": "provisorische Bezeichnung, z. B. Die Wache", "role": "Funktion, Rang oder Beruf", "concept": "wer die Figur ist – 1 bis 2 Sätze", "factions": ["Zunft der Schmiede"], "goals": ["Ziel", "Ziel"], "goalsPublic": false, "place": "Name des Ortes", "x": 0, "y": 0, "attributes": {"strength": 10, "agility": 10, "intelligence": 10, "charisma": 10, "constitution": 10}, "resources": {"health": 50, "stamina": 40}}],',
+      '  "persons": [{"label": "provisorische Bezeichnung, z. B. Die Wache", "role": "Funktion, Rang oder Beruf", "concept": "wer die Figur ist – 1 bis 2 Sätze", "purse": 12, "factions": ["Zunft der Schmiede"], "goals": ["Ziel", "Ziel"], "goalsPublic": false, "place": "Name des Ortes", "x": 0, "y": 0, "attributes": {"strength": 10, "agility": 10, "intelligence": 10, "charisma": 10, "constitution": 10}, "resources": {"health": 50, "stamina": 40}}],',
       '  "quests": [{"title": "...", "giver": "Bezeichnung der Person (label)", "place": "Name des Ortes", "x": 0, "y": 0, "description": "..."}],',
       '  "startingPlace": "Name des Ortes, an dem das Spiel beginnt"',
       '}',
@@ -7716,6 +7723,7 @@ const World = (() => {
       '- Lege nur um, was zu Genre und Beschreibung passt. Eine Welt, in der alles gesperrt ist, ist eine Welt, in der man nicht spielen kann.',
       '- "seed" darf 0 bleiben; dann wird die Karte aus dem Weltnamen abgeleitet.',
       '- Jede Person hat einen Aufenthaltsort aus der Ortsliste.',
+      '- Jede Person hat einen Beutel: "purse" ist das Bargeld, das sie bei sich trägt, in der Währung dieser Welt. Setze es nach Stand und Rolle – ein Tagelöhner führt wenige Münzen, ein Kaufmann deutlich mehr, ein Bettler nichts. Miss es an den Preisen, die du für diese Welt festgelegt hast: Wer ein Hemd für 12 verkauft, trägt selten 300 bei sich. Fehlt der Beutel, gilt 0 – dann kann die Figur nichts kaufen und nichts ausgeben.',
       '- "factions" verbindet Figuren mit Gruppen. Erfinde 3 bis 6 Gruppen, die zueinander stehen: eine Zunft, eine Wache, ein Glaube, eine Sippe, ein Bund. Ihre "stands" sind das Verhältnis zueinander (Zahlen -5 bis +5, mit einem "note" als Grund) – daraus entsteht der erste Eindruck zwischen Fremden, noch bevor ein Wort fällt.',
       '- Nicht jede Figur gehört zu einer Gruppe. Wer zu keiner gehört, steht außerhalb der Ordnung – auch das sagt etwas über sie.',
       '- "states" sind Zustände, die nur deine Welt kennt – Krankheiten, Flüche, Segnungen, Rausch. Höchstens sechs, lieber zwei oder drei, die es sonst nirgends gibt. "kind" ist "leiden", wenn der Zustand schadet, "gabe", wenn er hilft. "note" sagt in einem Satz, was er mit einem Menschen macht. Erfinde nur, was diese Welt braucht: ein Kristallfeld kennt ein Kristallfieber, ein Hafenviertel den Salzausschlag. Was jede Welt kennt – vergiftet, krank, fiebrig, betäubt, blind, berauscht, verängstigt, wütend, gesegnet, gestärkt – brauchst du nicht zu nennen; diese Liste gilt immer.',
@@ -8689,7 +8697,8 @@ const World = (() => {
       traits: strings(data.traits).slice(0, 3),
       stats: { attributes: data.attributes, resources: data.resources, skills: data.skills },
       // Bargeld und Händlerprofil. Ohne den Beutel könnte eine Figur nichts
-      // kaufen; ohne das Profil wüsste niemand, was sie führt.
+      // kaufen; ohne das Profil wüsste niemand, was sie führt. Keine Obergrenze:
+      // Wie reich jemand ist, entscheidet die Welt, nicht der Code.
       purse: (() => {
         const raw = Number(data.purse);
         return Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : 0;
@@ -10468,12 +10477,14 @@ const Character = (() => {
       `Jeder Gegenstand bekommt zusätzlich ein "kind" aus dieser Liste, damit sein Zeichen stimmt: ${World.ITEM_KIND_LIST.join(', ')}. Unklare Dinge bekommen "other".`,
       `Jeder Gegenstand – ob Kleidung, Werkzeug, Waffe oder Vorrat – bekommt ein realistisches Gewicht in Kilogramm und einen Wert in ${currency.name}${currency.short ? ` (Kürzel ${currency.short})` : ''}${currency.note ? `, passend zur Kaufkraft: ${currency.note}` : ''}. Wertlose Dinge bekommen 0.`,
       'Achte darauf, dass das Gesamtgewicht zur Stärke der Figur passt und ihre Traglast nicht überschreitet.',
+      `Bargeld: Die Figur hat einen Beutel mit Münzen. Setze "purse" auf einen Betrag in ${currency.name}, der zu Herkunft, Beruf und Wesen passt – ein Bettler hat wenige Münzen, ein Händlersohn mehr. Miss ihn an den Werten der Ausrüstung, die du gerade vergibst: Wer nichts besitzt, hat auch kein Vermögen.`,
       '',
       'Antworte ausschließlich mit JSON in dieser Form:',
       '{',
       '  "name": "Vor- und Nachname",',
       '  "race": "Volk der Figur – wie oben festgelegt",',
       '  "concept": "kurzer Absatz zur Figur",',
+      '  "purse": 15,',
       '  "attributes": { "strength": 12 },',
       '  "resources": { "health": 56 },',
       skills.length ? '  "skills": { ' + World.schemaOf(world).skills.slice(0, 3).map((e) => `"${e.key}": 3`).join(', ') + ' }, ' : '',
@@ -10542,6 +10553,10 @@ const Character = (() => {
       appearance: detail.appearance,
       equipment: detail.equipment,
       inventory: detail.inventory,
+      // Startkapital. Ohne es startet jede Figur mittellos und der Beutel im
+      // Blatt stünde immer auf 0. personDetail liest "purse" bereits; fehlt die
+      // Angabe, bleibt es bei 0.
+      purse: detail.purse,
       createdAt: new Date().toISOString(),
     };
   }
@@ -12497,10 +12512,13 @@ const Play = (() => {
     block(body, 'Gepäck', (parent) => {
       row(parent, 'Getragen', World.kg(World.loadOf(gear)));
       row(parent, 'Traglast', World.kg(World.carryLimit(stats.attributes.strength)));
-      // Der Beutel steht vor dem Warenwert: Was man hat, ist greifbarer als
-      // das, was das Gepäck wert wäre.
+    });
+
+    // Das Vermögen steht in einem eigenen Block: Der Beutel ist Bargeld, das
+    // man ausgeben kann. Der Warenwert des Gepäcks stand früher daneben und
+    // wurde mit ihm verwechselt – er sagt nur, was die Sachen wert wären.
+    block(body, 'Vermögen', (parent) => {
       row(parent, 'Beutel', World.price(world, Math.max(0, Math.round(Number(player.purse) || 0))));
-      row(parent, 'Warenwert', World.price(world, World.worthOf(gear)));
     });
 
     if (player.experiences?.length) {
@@ -12555,10 +12573,11 @@ const Play = (() => {
     const load = World.loadOf(all);
     const limit = World.carryLimit(statsOf().attributes.strength);
 
-    block(body, 'Gewicht und Wert', (parent) => {
+    block(body, 'Gewicht und Beutel', (parent) => {
       row(parent, 'Getragen', World.kg(load));
       row(parent, 'Traglast', World.kg(limit));
-      row(parent, 'Warenwert', World.price(world, World.worthOf(all)));
+      // Der Beutel ist das Bargeld der Figur – nicht der Wert ihrer Sachen.
+      row(parent, 'Beutel', World.price(world, Math.max(0, Math.round(Number(player.purse) || 0))));
       if (load > limit) {
         const warn = document.createElement('p');
         warn.className = 'pempty';
@@ -13985,6 +14004,11 @@ const Play = (() => {
     // beschreiben, dass jemand eine Tasche absetzt oder ein Messer zieht.
     const worn = World.dressBits(player, 99);
     if (worn) lines.push(`Getragen: ${worn}`);
+
+    // Bargeld. Ohne diese Zeile weiß die Erzählerin nicht, ob „du zahlst drei
+    // Münzen" überhaupt geht – sie konnte bisher nur raten.
+    const purse = Math.max(0, Math.round(Number(player.purse) || 0));
+    lines.push(`Beutel: ${World.price(world, purse)}`);
     return lines.join('\n');
   }
 
@@ -19054,6 +19078,12 @@ const App = (() => {
       const sum = World.weightOf(worn.map(([, value]) => value));
       rows.push(`Getragen: ${World.kg(sum)}`);
       lines.push(rows.join('\n'));
+    }
+    // Der Beutel einer Figur: Bargeld, nicht der Wert ihrer Sachen. Er steht
+    // nur da, wenn man es sehen kann – wer jemandem in die Tasche schaut,
+    // sieht keine Münzen, sondern den Beutel.
+    if (showClothes && typeof person?.purse === 'number') {
+      lines.push(`Beutel: ${World.price(world, Math.max(0, Math.round(person.purse)))}`);
     }
     // Ohne Freigabe bleibt nur die äußere Erscheinung – was in den Taschen
     // steckt, sieht man niemandem an.
