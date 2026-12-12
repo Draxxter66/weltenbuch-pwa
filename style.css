@@ -1,0 +1,3670 @@
+/* ───────── Grundlage ───────── */
+:root {
+  --bg: #0b0e14;
+  --bg-glow: #1a2233;
+  --panel: #151b26;
+  --panel-hi: #1c2433;
+  --border: #252e3d;
+  --border-hi: #3a475e;
+  --text: #e8ecf4;
+  --text-dim: #8b97ad;
+  --accent: #6c8cff;
+  --accent-soft: rgba(108, 140, 255, 0.14);
+  /* Diese Werte leitet script.js aus --bg, --text und --accent ab. */
+  --input: #0d121b;
+  --toast: #222b3b;
+  --on-accent: #0b1020;
+  --brand-hi: #ffffff;
+  --brand-lo: #93a4c8;
+  --radius: 16px;
+  /* Seitenverhältnis der Porträts (Breite / Höhe). script.js setzt den Wert aus
+     der eingestellten Bildgröße – 1 bei 1024x1024, 0,667 bei 1024x1536. */
+  --portrait-ar: 1;
+  --space: 1.15rem;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Das hidden-Attribut muss jede display-Regel schlagen –
+   sonst bleibt z. B. das Detailblatt (.sheet { display: flex }) sichtbar. */
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  min-height: 100%;
+}
+
+/* Textgröße aus den Darstellungs-Optionen – skaliert alle rem-Maße.
+   100% bleibt der Standard des Geräts, --scale multipliziert ihn. */
+html {
+  font-size: calc(100% * var(--scale, 1));
+}
+
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background:
+    radial-gradient(120% 80% at 50% -10%, var(--bg-glow) 0%, transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  display: flex;
+  justify-content: center;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem
+           max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* ───────── Screens ───────── */
+#app {
+  width: 100%;
+  max-width: 30rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen {
+  display: none;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-height: 70vh;
+}
+
+.screen--active {
+  display: flex;
+  animation: fade 180ms ease-out;
+}
+
+@keyframes fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ───────── Startmenü ───────── */
+.brand {
+  margin-top: 12vh;
+  text-align: center;
+}
+
+.brand__kicker {
+  font-size: 0.75rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 0.75rem;
+}
+
+.brand__logo {
+  display: block;
+  width: min(82vw, 22rem);
+  height: auto;
+  margin: 0 auto 0.4rem;
+}
+
+/* Der geschriebene Titel bleibt als Rückfall und für Vorleser im Baum,
+   wird aber nicht gezeigt, solange das Logo lädt. */
+.brand__title--still {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.brand__title {
+  font-size: clamp(2.5rem, 14vw, 3.75rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  background: linear-gradient(180deg, var(--brand-hi) 20%, var(--brand-lo) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand__sub {
+  margin-top: 0.75rem;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.menu__btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.95rem;
+  width: 100%;
+  padding: 1.05rem 1.15rem;
+  font-family: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 80ms ease;
+}
+
+.menu__btn:active {
+  transform: scale(0.985);
+  background: var(--panel-hi);
+}
+
+.menu__btn--primary {
+  background: linear-gradient(180deg, var(--accent-soft), transparent), var(--panel);
+  border-color: var(--border-hi);
+}
+
+/* Das Zeichen sitzt in einem eigenen Feld, damit alle vier Knöpfe auf einer
+   Linie beginnen – auch wenn der Hinweistext unterschiedlich lang ist. */
+.menu__sign {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--text-dim);
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.menu__btn--primary .menu__sign {
+  color: var(--accent);
+  border-color: var(--border-hi);
+}
+
+.menu__sign svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.menu__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.menu__label {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.menu__hint {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.version {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin-top: 1.25rem;
+}
+
+/* ───────── Unterseiten ───────── */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.bar__back {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.bar__back:active {
+  background: var(--panel-hi);
+}
+
+.bar__title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  flex: 1 1 auto;
+}
+
+/* Ein Nebenweg in der Kopfzeile – etwa das Löschen von Welten.
+   Er steht rechts und bleibt zurückhaltend, bis er gedrückt wird. */
+.bar__action {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.bar__action[aria-pressed='true'] {
+  color: var(--danger, #e0574c);
+  border-color: color-mix(in srgb, var(--danger, #e0574c) 45%, transparent);
+  background: color-mix(in srgb, var(--danger, #e0574c) 12%, transparent);
+}
+
+.placeholder {
+  padding: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+  background: var(--panel);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+/* ── Ladeliste: eine Karte je Spielstand ── */
+
+.loads {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 1rem 2rem;
+}
+
+.load {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  grid-template-areas:
+    'shot main'
+    'open open';
+  gap: 0.65rem 0.85rem;
+  padding: 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.load__shot {
+  grid-area: shot;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.7);
+}
+
+.load__shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.load__mono {
+  font-size: 1.4rem;
+  color: var(--text-dim);
+  opacity: 0.5;
+}
+
+.load__main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.load__name {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.load__who,
+.load__where,
+.load__ago {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+/* Der Merksatz trägt die wichtigste Auskunft – Ort und Uhrzeit */
+.load__where {
+  color: var(--text);
+  opacity: 0.85;
+}
+
+/* ── Rückfrage ──
+   Eigenes Fenster statt des Systemdialogs. Gibt es einen gefährlichen und
+   einen harmlosen Weg, steht der harmlose links und hat den Vorrang. */
+
+.ask__panel {
+  max-width: 24rem;
+}
+
+/* Das Fenster liegt über der ganzen Seite, nicht nur über einem Bildschirm.
+   Zwei Klassen, damit die spätere .overlay-Regel es nicht überschreibt. */
+.overlay.ask {
+  position: fixed;
+  z-index: 40;
+}
+
+.ask__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ask__text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.ask__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* ── Lösch-Modus ──
+   Erst nach dem Druck auf „Löschen" in der Kopfzeile wird aus jeder Karte
+   eine Löschkarte. Im Normalfall sieht man pro Welt nur „Fortsetzen". */
+
+.load__hint {
+  margin: 0 1rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--danger, #e0574c) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger, #e0574c) 25%, transparent);
+  border-radius: 10px;
+}
+
+.loads--dropping .load {
+  border-color: color-mix(in srgb, var(--danger, #e0574c) 30%, var(--border));
+}
+
+/* Sammelknopf für Entwürfe ohne Figur – unauffällig unter dem Hinweis */
+.load__sweep {
+  display: block;
+  margin: 0 1rem 0.75rem auto;
+  font-size: 0.8rem;
+}
+
+.load__ago {
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
+.load__actions {
+  grid-area: open;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.load__actions .btn {
+  grid-area: auto;
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+.load .btn {
+  grid-area: open;
+  justify-content: center;
+}
+
+/* ───────── Formulare ───────── */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: var(--space);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.card__title {
+  padding: 0 0.4rem;
+  margin-left: -0.4rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.card__note {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.card__note code {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.3rem;
+  background: var(--input);
+  border-radius: 5px;
+}
+
+.card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.25rem;
+}
+
+/* ───────── Klappbare Abschnitte in den Optionen ───────── */
+/* Eine Karte (.card) wird zum <details>: der Kopf trägt den Abstand selbst,
+   damit der Inhalt beim Zuklappen vollständig verschwindet. */
+.fold {
+  padding-top: 0;
+}
+
+/* .card setzt display: flex – das hebt das native Zuklappen von <details> auf.
+   Die Kinder müssen deshalb ausdrücklich verschwinden. */
+.fold:not([open]) > :not(summary) {
+  display: none;
+}
+
+.fold__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: calc(var(--space) * 0.8) 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold__summary::before {
+  content: '▸';
+  display: inline-block;
+  width: 0.9rem;
+  color: var(--accent);
+  transition: transform 140ms ease;
+}
+
+.fold[open] > .fold__summary::before {
+  transform: rotate(90deg);
+}
+
+.fold[open] > .fold__summary {
+  margin-bottom: 0.15rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.fold__summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.field__label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.field__out {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.field__input {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 140ms ease;
+}
+
+.field__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.field__input::placeholder {
+  color: var(--text-dim);
+}
+
+select.field__input {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%),
+                    linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
+  background-position: calc(100% - 1.1rem) 50%, calc(100% - 0.7rem) 50%;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+
+.field__range {
+  width: 100%;
+  height: 1.2rem;
+  accent-color: var(--accent);
+}
+
+/* ───────── Erweiterte Einstellungen ───────── */
+.adv {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.adv[open] {
+  padding-bottom: 0.25rem;
+}
+
+.adv__summary {
+  padding: 0.75rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  cursor: pointer;
+  list-style: none;
+}
+
+.adv__summary::-webkit-details-marker {
+  display: none;
+}
+
+.adv__summary::before {
+  content: '▸';
+  display: inline-block;
+  width: 1rem;
+  color: var(--accent);
+  transition: transform 140ms ease;
+}
+
+.adv[open] .adv__summary::before {
+  transform: rotate(90deg);
+}
+
+.adv[open] .adv__summary {
+  color: var(--text);
+}
+
+.adv .field {
+  padding: 0 0.9rem;
+}
+
+.adv .field:last-of-type {
+  padding-bottom: 0.9rem;
+}
+
+.field__area {
+  min-height: 4.5rem;
+  resize: vertical;
+  line-height: 1.5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adv__summary::before {
+    transition: none;
+  }
+}
+
+/* ───────── Schalter ───────── */
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switch__track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 2.6rem;
+  height: 1.5rem;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.switch__dot {
+  position: absolute;
+  top: 0.18rem;
+  left: 0.18rem;
+  width: 1rem;
+  height: 1rem;
+  background: var(--text-dim);
+  border-radius: 50%;
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.switch input:checked + .switch__track {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.switch input:checked + .switch__track .switch__dot {
+  transform: translateX(1.1rem);
+  background: var(--accent);
+}
+
+.switch__text {
+  font-size: 0.9rem;
+}
+
+/* ───────── Knöpfe ───────── */
+.btn {
+  padding: 0.7rem 1.1rem;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.btn:active {
+  background: color-mix(in srgb, var(--panel-hi) 80%, var(--text) 20%);
+}
+
+.btn--primary {
+  color: var(--on-accent);
+  font-weight: 600;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn--primary:active {
+  background: color-mix(in srgb, var(--accent) 80%, #000 20%);
+}
+
+.btn--ghost {
+  background: transparent;
+}
+
+/* Löschen ist nicht der Hauptweg – zurückhaltend, aber deutlich */
+.btn--danger {
+  color: var(--danger, #e0574c);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger, #e0574c) 40%, transparent);
+}
+
+.btn--danger:active {
+  background: color-mix(in srgb, var(--danger, #e0574c) 18%, transparent);
+}
+
+.btn--small {
+  padding: 0.55rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.form__actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.form__actions .btn--primary {
+  flex: 1 1 auto;
+}
+
+.status {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.status--ok { color: #5fd39a; }
+.status--err { color: #ff7b7b; }
+.status--busy { color: var(--accent); }
+
+.hint {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+/* ───────── Bewegungen reduzieren ───────── */
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Die Ausnahme: Anzeigen, die einen laufenden Vorgang melden, bleiben in
+   Bewegung. Ein eingefrorener Spinner sieht aus wie ein toter Knopf, und
+   ein stiller Denkpunkt verrät nicht, dass noch etwas kommt. */
+body.reduce-motion .turn__thinking {
+  animation: pulse 1.4s ease-in-out infinite !important;
+}
+
+body.reduce-motion .turn.is-streaming .turn__text::after {
+  animation: pulse 1s steps(2, end) infinite !important;
+}
+
+body.reduce-motion .btn--icon.is-busy svg {
+  animation: spin 900ms linear infinite !important;
+}
+
+/* ───────── Hinweis-Einblendung ───────── */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  transform: translate(-50%, 1rem);
+  max-width: calc(100% - 2.5rem);
+  padding: 0.7rem 1.1rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--toast);
+  border: 1px solid var(--border-hi);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.toast--show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ───────── Welt-Formular ───────── */
+.field__row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.field__inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Das Farbfeld nimmt sonst die volle Breite (width: 100%) – hier nicht. */
+.field__inline .field__color {
+  flex: 0 0 3.5rem;
+  width: 3.5rem;
+  min-width: 0;
+}
+
+.field__inline .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+}
+
+.field__row > .field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.field__row .field__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.field__tag {
+  padding: 0.05rem 0.35rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 5px;
+}
+
+.field__hint {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.field__area--prose {
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.btn--accent {
+  color: var(--on-accent);
+  font-weight: 600;
+  border-color: transparent;
+  background: var(--accent);
+}
+
+.btn[disabled].btn--accent {
+  opacity: 0.45;
+}
+
+.btn--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2.85rem;
+  padding: 0;
+  color: var(--text-dim);
+}
+
+.btn--icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.btn--icon:active {
+  color: var(--accent);
+}
+
+.btn--icon.is-busy svg {
+  animation: spin 900ms linear infinite;
+  color: var(--accent);
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.brief {
+  margin: 0;
+  padding: 0 0.9rem 0.9rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ───────── Komplexität ───────── */
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.15rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ───────── Charakterwerte ───────── */
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.stats__title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.stats__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.stat {
+  display: grid;
+  /* Der Regler stand bisher in derselben Zeile wie Name, Zahl und Stufenwort.
+     Auf dem Telefon blieben ihm davon nur wenige Millimeter – ein Schieberegler,
+     den man nicht treffen kann. Jetzt läuft er in einer eigenen Zeile unter dem
+     Namen über die volle Breite. Die Namen sind lang geworden
+     („Gelehrsamkeit", „Schlossknacken"), die Stufenwörter auch
+     („unterdurchschnittlich"). Beide dürfen umbrechen, statt mit „…"
+     abgeschnitten zu werden – ein halber Name ist keine Angabe. */
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'name num out'
+    'range range range';
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+  padding: 0.35rem 0.55rem;
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.stat__name {
+  grid-area: name;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--text);
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Die Zahl neben dem Regler: für alles, was kein Schieberegler hergibt */
+.stat__num {
+  grid-area: num;
+  width: 100%;
+  max-width: 4.5rem;
+  justify-self: end;
+  padding: 0.15rem 0.25rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.stat__out {
+  grid-area: out;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--accent);
+  overflow-wrap: break-word;
+}
+
+.stat__range {
+  grid-area: range;
+  width: 100%;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+
+/* ───────── Aussehen und Ausrüstung ───────── */
+.look {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  gap: 0.3rem 0.7rem;
+  margin: 0;
+  padding: 0.55rem 0.6rem;
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.look dt {
+  font-size: 0.76rem;
+  color: var(--text-dim);
+}
+
+/* Eine Gruppenüberschrift in der Liste (Kampf, Handwerk, …). Sie gehört über
+   beide Spalten, sonst stünde sie als halbe Zeile neben dem ersten Wert. */
+.look__group {
+  grid-column: 1 / -1;
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.look__group:first-child {
+  margin-top: 0;
+}
+
+/* Ein Wert von 0 bleibt sichtbar, tritt aber zurück – man soll sehen, dass es
+   die Fertigkeit gibt, ohne dass sie mit den geübten um Aufmerksamkeit ringt. */
+.look__zero {
+  color: var(--text-dim);
+  opacity: 0.6;
+}
+
+.look dd {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+/* Summenzeile unter einer Liste: getragenes Gewicht, Gesamtwert */
+.look__total {
+  grid-column: 1 / -1;
+  margin-top: 0.3rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--text-dim);
+}
+
+/* Überladener Charakter: Hinweis zur Traglast */
+.field__hint--warn {
+  color: var(--danger, #e0574c);
+}
+
+/* ───────── Statuswerte als Balken ───────── */
+.gauges {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.sheet__panel .gauges {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.gauge__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.gauge__label {
+  font-size: 0.78rem;
+  color: var(--text);
+}
+
+.gauge__out {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.gauge__track {
+  height: 0.55rem;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.gauge__fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* ───────── Weltkarte ───────── */
+.world__tagline {
+  margin: -0.75rem 0 0;
+  font-size: 0.85rem;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.map {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  max-height: 62vh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--map-sea, var(--bg));
+  touch-action: none;
+}
+
+.map__canvas {
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.map__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Karte: Meer, Land, Gebiete ── */
+
+.map__grid {
+  stroke: var(--map-ink, rgba(232, 236, 244, 0.3));
+  stroke-opacity: 0.1;
+  stroke-width: 0.18;
+}
+
+.map__wave {
+  fill: none;
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.35;
+  stroke-width: 0.32;
+  stroke-linecap: round;
+}
+
+/* Flachwasser als breiter Saum unter der Küstenlinie */
+.map__shoal {
+  fill: none;
+  stroke: var(--map-coast, #8b97ad);
+  stroke-opacity: 0.22;
+  stroke-width: 2.4;
+}
+
+.map__land {
+  fill: var(--map-land, #232c3b);
+  stroke: var(--map-coast, #8b97ad);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.map__region {
+  stroke: none;
+}
+
+/* Regionsgrenzen – gestrichelt wie auf einer schematischen Karte */
+.map__border {
+  fill: none;
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.34;
+  stroke-width: 0.3;
+  stroke-dasharray: 1.6 1.4;
+}
+
+.map__tree {
+  fill: color-mix(in srgb, var(--map-ink, #8b97ad) 55%, var(--map-land, #232c3b));
+  opacity: 0.75;
+}
+
+.map__peak {
+  fill: none;
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.6;
+  stroke-width: 0.36;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.map__marsh {
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.45;
+  stroke-width: 0.3;
+  stroke-linecap: round;
+}
+
+.map__ice,
+.map__dune {
+  fill: none;
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.45;
+  stroke-width: 0.3;
+  stroke-linecap: round;
+}
+
+.map__dot {
+  fill: var(--map-ink, #8b97ad);
+  opacity: 0.35;
+}
+
+/* Ein Zeichen, das eine Welt selbst mitbringt. Der Pfad kommt geprüft an, hier
+   steht nur, wie er aussieht – Strich statt Füllung, damit jede Form trägt. */
+.map__sign {
+  fill: none;
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.7;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* ── Raster: Zellen, Küste, Nebel ── */
+
+/* Eine Zellfläche. Die Farbe kommt vom Biom, hier steht nur die Kante. */
+.map__cell {
+  stroke: none;
+  shape-rendering: crispEdges;
+}
+
+/* Die Küste als Linie, wo Wasser an Land grenzt */
+.map__coast {
+  fill: none;
+  stroke: var(--map-coast, #8b97ad);
+  stroke-opacity: 0.55;
+  stroke-width: 0.32;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Der Nebel: alles Ungesehene liegt unter Pergament.
+   Er ist absichtlich deckend – man soll nicht erahnen, was darunter liegt. */
+.map__fog {
+  fill: var(--map-fog, var(--bg, #0e131c));
+  fill-opacity: 0.94;
+  stroke: none;
+}
+
+/* Die Spielfigur: ein Ring mit Figur darin, der auch über dem Nebel lesbar
+   bleibt. Der Ring sagt „hier stehst du", das Zeichen darin sagt „das bist du". */
+.marker--me {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 2px solid var(--accent, #6c8cff);
+  background: color-mix(in srgb, var(--accent, #6c8cff) 35%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #6c8cff) 18%, transparent);
+  color: #0b0e14;
+  pointer-events: none;
+  z-index: 3;
+  animation: marker-pulse 2.4s ease-in-out infinite;
+}
+
+/* Das Zeichen der Figur sitzt im Ring und ist etwas größer als bei den
+   Weltmarken – auf einem Telefon ist das der Unterschied zwischen „Punkt"
+   und „Person". */
+.marker--me svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Wer die Bewegung abschaltet, bekommt trotzdem einen ruhigen Rand statt
+   gar keiner Hervorhebung. */
+@media (prefers-reduced-motion: reduce) {
+  .marker--me {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #6c8cff) 16%, transparent);
+  }
+}
+
+/* Gefährten stehen auf derselben Zelle wie die Spielfigur. Sie bekommen einen
+   kleineren, gefüllten Punkt mit Ring – erkennbar als „gehört zu mir", ohne
+   mit dem Standortring zu konkurrieren. Der Versatz setzt sie daneben. */
+.marker--companion {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent, #6c8cff);
+  background: color-mix(in srgb, var(--accent, #6c8cff) 60%, var(--bg, #0e131c));
+  color: #0b0e14;
+  z-index: 4;
+}
+
+.marker--companion svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+  stroke: none;
+}
+
+@keyframes marker-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #6c8cff) 18%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent, #6c8cff) 6%, transparent); }
+}
+
+/* Ein Ort im Nebel: nur ein Schatten. Er sagt, dass dort etwas ist,
+   nicht was. Deshalb blass, ohne Symbol, ohne Namen. */
+.marker--shadow {
+  opacity: 0.5;
+  border-style: dashed;
+  border-color: var(--map-coast, #8b97ad);
+  color: var(--map-coast, #8b97ad);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.marker--shadow:hover,
+.marker--shadow:focus-visible {
+  opacity: 0.85;
+}
+
+/* Marken skalieren gegen den Zoom, damit sie lesbar bleiben */
+.marker {
+  transform: translate(-50%, -50%) scale(var(--marker-scale, 1));
+  transform-origin: center;
+}
+
+/* ── Reisen ──
+   Das Steuerkreuz sitzt unter der Karte, rechts neben dem Filtermenü. Jeder
+   Schritt deckt die Nachbarfelder auf. Es erscheint nur auf der Karte. */
+.maptools {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0.2rem;
+}
+
+.maptools__left {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.maptools__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.maptools__toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.maptools__toggle[aria-expanded="true"] {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent, #6c8cff) 55%, var(--border));
+}
+
+/* Das Menü bleibt offen, bis man es schließt – es liegt über der Karte,
+   damit die Werkzeugzeile nicht springt. */
+.mapmenu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-width: min(19rem, 74vw);
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel, var(--bg)) 94%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+.mapmenu[hidden] {
+  display: none;
+}
+
+.walkpad {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  grid-template-rows: repeat(3, 34px);
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel, var(--bg)) 88%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+.walkpad[hidden] {
+  display: none;
+}
+
+.walkpad.is-busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.walkpad__btn {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 60%, var(--accent, #6c8cff) 12%);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.walkpad__btn:active {
+  background: color-mix(in srgb, var(--bg) 40%, var(--accent, #6c8cff) 35%);
+}
+
+.walkpad__btn--n { grid-column: 2; grid-row: 1; }
+.walkpad__btn--w { grid-column: 1; grid-row: 2; }
+.walkpad__btn--e { grid-column: 3; grid-row: 2; }
+.walkpad__btn--s { grid-column: 2; grid-row: 3; }
+
+.walkpad__hint {
+  margin: 0 0 0.2rem;
+  font-size: 10.5px;
+  color: var(--muted, #8b97ad);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+
+/* ── Feldinformation ──
+   Antippen eines Feldes zeigt, was bekannt ist. Sie liegt über der Karte,
+   nicht daneben: Auf dem Telefon ist neben der Karte kein Platz. */
+.map__cellbox {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 4;
+  padding: 10px 32px 10px 12px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg, #0b0e14) 92%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.map__cellbox[hidden] {
+  display: none;
+}
+
+.map__cellbox-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted, #8b97ad);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.map__cellbox-close:hover {
+  color: var(--text, #e8ecf4);
+}
+
+.map__cellbox-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #e8ecf4);
+}
+
+.map__cellbox-rows {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.map__cellbox-row {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.map__cellbox-row dt {
+  color: var(--muted, #8b97ad);
+}
+
+.map__cellbox-row dd {
+  margin: 0;
+  color: var(--text, #e8ecf4);
+}
+
+.map__river {
+  fill: none;
+  stroke: var(--map-sea, #4a6a8a);
+  stroke-opacity: 0.85;
+  stroke-width: 0.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map__label {
+  font-family: var(--font);
+  font-size: 3.1px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-anchor: middle;
+  fill: var(--map-ink, #8b97ad);
+  paint-order: stroke;
+  stroke: var(--map-land, #232c3b);
+  stroke-opacity: 0.85;
+  stroke-width: 0.9px;
+  pointer-events: none;
+  text-transform: uppercase;
+}
+
+/* Windrose und Maßstab */
+.map__rose-ring {
+  fill: none;
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.45;
+  stroke-width: 0.3;
+}
+
+.map__rose-star {
+  fill: var(--map-ink, #8b97ad);
+  fill-opacity: 0.6;
+  stroke: none;
+}
+
+.map__rose-text {
+  font-family: var(--font);
+  font-size: 3px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--map-ink, #8b97ad);
+}
+
+.map__scale-line {
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.55;
+  stroke-width: 0.3;
+}
+
+/* Doppelter Kartenrahmen */
+.map__frame {
+  fill: none;
+  stroke: var(--map-ink, #8b97ad);
+  stroke-opacity: 0.4;
+  stroke-width: 0.4;
+}
+
+.map__frame--inner {
+  stroke-opacity: 0.18;
+  stroke-width: 0.25;
+}
+
+.map__markers {
+  position: absolute;
+  inset: 0;
+}
+
+.marker {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--bg);
+  border: 2px solid rgba(11, 14, 20, 0.75);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--text-dim);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transform: translate(-50%, -50%) scale(var(--marker-scale, 1));
+  transition: transform 120ms ease-out;
+}
+
+.marker:active {
+  transform: translate(-50%, -50%) scale(calc(var(--marker-scale, 1) * 1.2));
+}
+
+/* Gezeichnetes Symbol im Marker – erbt die Farbe des Markers */
+.marker svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  display: block;
+  pointer-events: none;
+}
+
+.marker--place { background: #7fd8a2; }
+.marker--person { background: #ffc978; }
+.marker--quest { background: #ff8a8a; }
+
+/* Wahrzeichen: besondere Orte ohne Siedlungscharakter */
+.marker--landmark {
+  background: #b79cf0;
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 0.62rem;
+  opacity: 0.92;
+}
+
+.marker--landmark:hover {
+  opacity: 1;
+}
+
+/* Startpunkt des Spiels */
+.marker--start {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 0 14px rgba(255, 255, 255, 0.5);
+  z-index: 3;
+}
+
+.marker__flag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #f4ecdd;
+  color: #241f19;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.marker--quest {
+  border-radius: 8px;
+}
+
+/* Ein erledigter Auftrag bleibt auf der Karte, aber leise: Er ist Geschichte,
+   kein Ziel. Ohne diese Abstufung sähe die Karte nach getaner Arbeit so aus
+   wie davor. */
+.marker--done {
+  opacity: 0.42;
+  filter: grayscale(0.7);
+}
+
+.marker__flag--reward {
+  background: #ff8a8a;
+  color: #2a1010;
+}
+
+.marker--foreign {
+  opacity: 0.35;
+}
+
+.marker--hidden {
+  display: none;
+}
+
+.map__zoom {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.map__zoom .btn--icon {
+  width: 2.2rem;
+  height: 2.2rem;
+  background: rgba(21, 27, 38, 0.9);
+}
+
+.map__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.chip--on {
+  color: var(--text);
+  border-color: var(--border-hi);
+  background: var(--panel-hi);
+}
+
+.chip span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+/* ───────── Detailblatt ───────── */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 11, 0.65);
+}
+
+.sheet__panel {
+  position: relative;
+  width: 100%;
+  max-width: 34rem;
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: 1.1rem 1.1rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border: 1px solid var(--border-hi);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+  animation: sheet-up 200ms ease-out;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(14px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+
+.sheet__avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text);
+  border: 1px solid var(--border-hi);
+  border-radius: 50%;
+  background: var(--panel-hi);
+  overflow: hidden;
+}
+
+.sheet__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ───────── Weltvorschau ───────── */
+.preview__name {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.preview__text {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+/* Die Vorschaukarte bleibt etwas flacher als die Spielkarte */
+.map--preview {
+  max-height: 46vh;
+}
+
+/* ───────── Zusammenfassung ───────── */
+.summary__hero {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+}
+
+.summary__id {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.summary__name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+/* Muss die Basisregel .portrait{width:100%} schlagen – die steht weiter unten */
+.portrait.portrait--small {
+  flex: 0 0 auto;
+  width: 5.5rem;
+  aspect-ratio: 1 / 1;
+}
+
+/* Zwei gleichwertige Knöpfe nebeneinander */
+.form__actions--split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/* ───────── Weltarchiv ───────── */
+.archive__intro {
+  margin: 0 0 0.25rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.archive__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding-bottom: 2rem;
+}
+
+.archive__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.archive__group-title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.archive__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--panel);
+}
+
+.archive__card-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.archive__card-text {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+/* Tags als kleine, nicht klickbare Marken */
+.archive__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.15rem;
+}
+
+.archive__tag {
+  padding: 0.12rem 0.45rem;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+/* Chronik: die letzten Ereignisse in Spielreihenfolge */
+.archive__chronicle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.chronicle {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  counter-reset: chronicle;
+}
+
+.chronicle__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.82rem;
+  border-left: 2px solid var(--border);
+  background: var(--bg);
+  border-radius: 0 6px 6px 0;
+}
+
+.chronicle__item strong {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.chronicle__text {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+
+.chronicle__place {
+  font-size: 0.68rem;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+/* Porträt im Charakterbogen */
+.portrait {
+  width: 100%;
+  aspect-ratio: var(--portrait-ar);
+  max-height: 52vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-hi);
+  overflow: hidden;
+}
+
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.portrait__hint {
+  font-size: 2rem;
+  color: var(--text-dim);
+}
+
+.sheet__name {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.sheet__role {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.sheet__text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+.sheet__links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.sheet__links button {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-hi);
+}
+
+/* ───────── Darstellung: Vorlagen, Farben, Vorschau ───────── */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  gap: 0.5rem;
+}
+
+.swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.3rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.swatch--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.swatch__chip {
+  position: relative;
+  width: 100%;
+  height: 1.7rem;
+  border: 2px solid var(--border-hi);
+  border-radius: 7px;
+}
+
+.swatch__dot {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.swatch__label {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.swatch--on .swatch__label {
+  color: var(--text);
+}
+
+.field__color {
+  width: 100%;
+  height: 2.4rem;
+  padding: 0.15rem;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.field__color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.field__color::-webkit-color-swatch {
+  border: none;
+  border-radius: 7px;
+}
+
+.field__hint--warn {
+  color: #ffb46b;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: var(--space);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.preview__kicker {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.preview__title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.preview__text {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.preview__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.preview__btn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: var(--radius);
+}
+
+.preview__tag {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.7rem;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+}
+
+.preview__bar {
+  height: 0.5rem;
+  margin-top: 0.2rem;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.preview__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.reduce-motion .map__canvas,
+.reduce-motion .sheet__panel {
+  transition: none;
+  animation: none;
+}
+
+/* ───────── Spielansicht ───────── */
+/* Der Spielbildschirm füllt die Höhe: oben Statuswerte, unten Eingabe und Dock,
+   dazwischen der Chat, der den freien Platz bekommt. */
+.screen--play {
+  gap: 0;
+  min-height: 0;
+}
+
+.screen--play.screen--active {
+  height: calc(100dvh
+    - max(1.25rem, env(safe-area-inset-top))
+    - max(1.25rem, env(safe-area-inset-bottom)));
+}
+
+.playbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.playbar__icon {
+  flex: 0 0 auto;
+  width: 2.4rem;
+  height: 2.4rem;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.playbar__icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.playbar__icon:active {
+  background: var(--accent-soft);
+}
+
+/* Statuswerte: schmale Balken, damit sie ohne Platznot in eine Zeile passen */
+.vitals {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Uhr der Welt: klein, aber immer sichtbar */
+.playbar__clock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.06rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.playbar__clock:empty {
+  display: none;
+}
+
+.playbar__day {
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.playbar__time {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Frist einer Aufgabe: unauffällig, überfällig in Warnfarbe */
+.quest__due {
+  margin: 0.15rem 0 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.quest__due--late {
+  color: var(--danger, #e0625d);
+}
+
+.vital {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.vital__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.vital__label {
+  min-width: 0;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vital__value {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vital__track {
+  height: 5px;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.vital__fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+/* Chat: nimmt den ganzen freien Platz */
+.chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.9rem 0.1rem 0.6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.chat__empty {
+  margin: auto;
+  padding: 0 1rem;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.turn {
+  max-width: 100%;
+  animation: fade 200ms ease-out;
+}
+
+.turn__label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.63rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.turn__text {
+  font-size: 0.95rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+/* Solange die Spielleitung schreibt: ein leiser Strich am Ende,
+   damit man sieht, dass noch etwas kommt. */
+.turn__thinking {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.turn.is-streaming .turn__text::after {
+  content: '▍';
+  margin-left: 0.1rem;
+  color: var(--accent);
+  animation: pulse 1s steps(2, end) infinite;
+}
+
+/* Abgebrochen: der Text bleibt, wird aber als unvollständig gezeigt */
+.turn.is-partial .turn__text {
+  opacity: 0.75;
+  border-left: 2px solid var(--warn, #d08b3a);
+  padding-left: 0.6rem;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+/* Während ein Zug läuft, darf man nicht doppelt senden */
+.composer.is-busy {
+  opacity: 0.7;
+}
+
+/* Erzählung: volle Breite, keine Blase – sie ist der Fließtext des Spiels */
+.turn--narrator .turn__text {
+  color: var(--text);
+}
+
+/* Ein nachgebesserter Absatz trug den Knopf zur ersten Fassung. Er soll
+   auffindbar, aber unaufdringlich sein: klein, gedämpft, in der Ecke. */
+.turn__original {
+  display: inline-block;
+  margin-top: 0.3rem;
+  padding: 0.1rem 0.45rem;
+  font: inherit;
+  font-size: 0.63rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.turn__original:hover,
+.turn__original:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Die Rückfrage bei einem Widerspruch. Sie sitzt am Absatz, nicht als eigene
+   Zeile darunter: Sie gehört zu diesem Text, und man soll sehen, worauf sie
+   sich bezieht. Gezäunt und leicht abgesetzt, damit die zwei Knöpfe nicht wie
+   ein Teil der Erzählung aussehen. */
+.turn__rework {
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--warn, #d08b3a);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+}
+
+.turn__rework-note {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.turn__rework-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Solange die Frage offen ist, wird der Absatz nicht als abgeschlossen
+   behandelt – die Markierung sagt dem Auge, dass hier noch etwas steht. */
+.turn.is-asking .turn__text {
+  opacity: 0.82;
+}
+
+/* Eigene Zeilen: links das Profilbild, rechts Beschriftung und Text. Das Bild
+   sitzt oben, damit es auch bei einem langen Absatz am Zeilenanfang bleibt –
+   dort sucht das Auge die Zuordnung. Ohne gespeichertes Bild fällt die erste
+   Spalte auf null Breite zusammen, die Blase bleibt dann genau wie vorher. */
+.turn--player {
+  align-self: flex-end;
+  max-width: 88%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+
+.turn--player > .turn__label,
+.turn--player > .turn__text {
+  grid-column: 2;
+}
+
+.turn__face {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  margin-right: 0.5rem;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--panel-hi);
+}
+
+/* `hidden` vom Skript muss auch gegen `display` oben gewinnen */
+.turn__face[hidden] {
+  display: none;
+}
+
+.turn__face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Im kleinen Feld zählt das Gesicht, nicht die Brust: oben festhalten. */
+  object-position: center top;
+  display: block;
+}
+
+.turn--player .turn__text {
+  padding: 0.6rem 0.8rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.turn--system .turn__text {
+  padding-left: 0.6rem;
+  font-size: 0.8rem;
+  font-style: italic;
+  line-height: 1.55;
+  color: var(--text-dim);
+  border-left: 2px solid var(--border);
+}
+
+/* Handlung und Rede: Handlung ist Fließtext, Rede steht abgesetzt.
+   Die Zeilen sitzen in der Erzählblase, damit man Rede nicht mit
+   der eigenen Eingabe verwechselt. */
+.line {
+  margin: 0;
+}
+
+.line + .line {
+  margin-top: 0.42rem;
+}
+
+.line--speech {
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--accent);
+}
+
+.line__who {
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-right: 0.3rem;
+}
+
+.line__who::after {
+  content: ':';
+}
+
+.line__said {
+  font-style: italic;
+}
+
+.line__after {
+  color: var(--text-dim);
+  font-style: normal;
+}
+
+/* In der eigenen Zeile bleibt die Rede aufrecht – sie ist Zitat, kein Ton */
+.turn--player .line__said {
+  font-style: normal;
+}
+
+/* Eingabe: wächst mit dem Text, bleibt aber im Blick */
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.composer__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+/* Schreibe Regeln: kurz, gedämpft, immer sichtbar */
+.composer__hint {
+  margin: 0;
+  padding: 0 0.15rem;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.composer__hint b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.composer__sample {
+  opacity: 0.75;
+}
+
+.composer__input {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  max-height: 30dvh;
+  padding: 0.7rem 0.85rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  resize: none;
+  overflow-y: auto;
+}
+
+.composer__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.composer__send {
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.composer__send svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.composer__send:active {
+  transform: scale(0.96);
+}
+
+.composer__send[disabled] {
+  opacity: 0.45;
+}
+
+/* Bild-Knopf: gleichberechtigt neben dem Senden, aber ruhiger */
+.composer__shot {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--text-dim);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.composer__shot svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.composer__shot:active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ───────── Bilder ───────── */
+
+.turn--picture .picture {
+  margin-top: 0.3rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-hi, var(--accent-soft));
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  min-height: 6rem;
+}
+
+.picture__img,
+.gallery__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}
+
+.picture__wait,
+.picture__fail {
+  padding: 1.4rem 0.8rem;
+  font-size: 0.78rem;
+  font-style: italic;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.picture__fail {
+  color: var(--warn, #d88484);
+}
+
+.picture__caption {
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+}
+
+/* Bildzeile: Beschriftung links, Prompt-Knopf rechts */
+.picture__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.picture__foot .picture__caption {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0.3rem;
+}
+
+/* Der Prompt-Knopf bleibt klein – er ist ein Nachschlagen, keine Hauptaktion */
+.picture__peek,
+.gallery__peek {
+  flex: none;
+  margin-top: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  font: inherit;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.picture__peek:hover,
+.picture__peek:focus-visible,
+.gallery__peek:hover,
+.gallery__peek:focus-visible {
+  color: var(--text);
+  border-color: var(--border-hi);
+}
+
+.gallery__peek {
+  margin-top: 0.25rem;
+  width: 100%;
+}
+
+/* Fenster mit dem Bildprompt – Text soll kopierbar und lesbar bleiben */
+.promptbox {
+  margin: 0.6rem 0 0;
+  padding: 0.7rem 0.8rem;
+  max-height: 52vh;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.promptbox:empty {
+  display: none;
+}
+
+.photo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+/* Abgleich des Prompts mit der Szene */
+.promptcheck {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.promptcheck li {
+  margin: 0.15rem 0;
+}
+
+.promptcheck li::marker {
+  color: var(--accent);
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.gallery__cell {
+  margin: 0;
+}
+
+.gallery__frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 4.5rem;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  aspect-ratio: 1 / 1;
+}
+
+.gallery__img {
+  height: 100%;
+  object-fit: cover;
+}
+
+.gallery__caption {
+  margin-top: 0.25rem;
+  font-size: 0.66rem;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+/* Großansicht */
+.photo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.photo[hidden] {
+  display: none;
+}
+
+.photo__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 6, 10, 0.88);
+}
+
+.photo__panel {
+  position: relative;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  margin: 0;
+  max-width: 100%;
+}
+
+.photo__img {
+  max-width: 100%;
+  max-height: 76vh;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+
+/* Dock: die vier Aufrufe, immer erreichbar */
+.dock {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.dock__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.45rem 0.1rem;
+  font-family: inherit;
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.dock__btn svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+/* Gemaltes Zeichen: die Form kommt aus art/symbol.png, die Farbe aus dem
+   Textfarbe des Knopfes – so verhält es sich wie die gezeichneten Symbole
+   daneben und wechselt mit dem Thema. */
+.dock__sign {
+  display: block;
+  width: 1.3rem;
+  height: 1.3rem;
+  background: currentColor;
+  -webkit-mask-image: url("art/symbol.png");
+  mask-image: url("art/symbol.png");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+.dock__btn:active {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+/* ───────── Overlay im Spiel ───────── */
+/* Das Overlay liegt im Spielbildschirm: es deckt genau dessen Fläche ab
+   und erscheint nicht, solange der Bildschirm verborgen ist. */
+.screen--play {
+  position: relative;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+}
+
+/* Fenster, die direkt im Body liegen, müssen am Sichtfenster kleben.
+   Mit position: absolute bezogen sie sich auf das ganze Dokument: Auf einem
+   gescrollten Bildschirm – etwa der Charaktererstellung – öffnete das
+   Prompt-Fenster oberhalb des sichtbaren Bereichs und blieb unsichtbar. */
+body > .overlay {
+  position: fixed;
+  z-index: 50;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 6, 10, 0.74);
+}
+
+.overlay__panel {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  animation: fade 160ms ease-out;
+}
+
+.overlay__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.overlay__title {
+  flex: 1 1 auto;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.overlay__close {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--text-dim);
+  background: var(--panel-hi);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.overlay__body {
+  padding: 0.9rem 1rem 1.1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Inhalte im Overlay */
+.pblock + .pblock {
+  margin-top: 1.05rem;
+}
+
+/* Profilbild oben in der Charakteransicht. Es bricht aus dem Innenabstand des
+   Fensters heraus und füllt die volle Panelbreite, direkt unter der Kopfzeile –
+   ein Kästchen mit Rand um sich herum wirkt wie ein Vorschaubild, ein randloses
+   Bild wie das Gesicht, um das es geht.
+   Das Format kommt aus der eingestellten Bildgröße: quadratisch bei 1024x1024,
+   hoch bei 1024x1536. Bei Hochformat wäre die volle Breite über 480 px hoch und
+   schöbe alles andere aus dem Blick – deshalb ist die Höhe gedeckelt. Was dabei
+   wegfällt, ist der untere Rand (Brust), nicht das Gesicht: `object-position`
+   hält den oberen Bildteil fest.
+   `hidden` kommt vom Skript, solange kein Bild gespeichert ist – ein leerer
+   Rahmen wäre ein Platzhalter für etwas, das es nicht gibt. */
+.pavatar {
+  margin: -0.9rem -1rem 1rem;
+  width: calc(100% + 2rem);
+  aspect-ratio: var(--portrait-ar);
+  max-height: 58vh;
+  /* Oben dieselbe Rundung wie das Fenster – sonst stechen die Bildecken über
+     den Rahmen hinaus, weil das Panel seinen Inhalt nicht beschneidet. */
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-hi);
+  overflow: hidden;
+}
+
+.pavatar[hidden] {
+  display: none;
+}
+
+.pavatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Bei Hochformat wird unten beschnitten, nicht oben – das Gesicht bleibt. */
+  object-position: center top;
+}
+
+/* ── Handelsblatt ──
+   Preise und Bestände brauchen eine Tabelle, keine Prosa: Man vergleicht,
+   was man sich leisten kann. Gesperrte Zeilen sagen, warum sie gesperrt sind –
+   ein grauer Knopf ohne Grund ist eine Sackgasse. */
+
+.trade__panel {
+  max-height: min(80vh, 44rem);
+}
+
+.trade__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.trade__purses {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+
+.trade__purse {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trade__tabs {
+  display: flex;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.trade__tab {
+  flex: 1;
+  padding: 0.45rem 0.6rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.trade__tab.is-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.trade__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  max-height: 44vh;
+  scrollbar-width: thin;
+}
+
+.trade__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.6rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.trade__row:last-child {
+  border-bottom: none;
+}
+
+.trade__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trade__row.is-blocked .trade__main {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.trade__name {
+  font-size: 0.9rem;
+}
+
+.trade__meta {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.trade__price {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.trade__row.is-blocked .trade__price {
+  color: var(--text-dim);
+}
+
+/* Der Grund, warum eine Zeile nicht geht – gehört zur Zeile, nicht in eine
+   Sammelmeldung am Ende. */
+.trade__why {
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  color: var(--accent);
+  opacity: 0.75;
+}
+
+.trade__empty {
+  padding: 0.8rem 0;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.pblock__title {
+  margin-bottom: 0.4rem;
+  font-size: 0.67rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.pblock__text {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+/* Die Kurzbeschreibung der Figur in der Charaktererstellung: abgesetzt vom
+   Aussehen, aber ohne eigene Überschrift – sie erklärt die Zeilen darunter. */
+#char-concept {
+  padding-bottom: 0.4rem;
+  color: var(--text-dim);
+}
+
+.prow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+  font-size: 0.86rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.prow:last-child {
+  border-bottom: none;
+}
+
+.prow__label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.prow__value {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Eigenschaften und Fertigkeiten: Name, Wort, darunter die Stufenpunkte */
+.statline + .statline {
+  margin-top: 0.45rem;
+}
+
+.statline__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.statline__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statline__grade {
+  flex: 0 0 auto;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+}
+
+/* Geborgte Macht: der Zuschlag steht neben dem Wort, der Wert bleibt */
+.statline__bonus {
+  flex: 0 0 auto;
+  padding: 0 0.3rem;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 6px;
+}
+
+.statline--bonus .statline__name {
+  color: var(--accent);
+}
+
+/* Gruppenüberschrift im Charakterblatt – dreißig Zeilen brauchen Ordnung */
+.pblock__title {
+  margin: 0.7rem 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.pblock__title:first-child {
+  margin-top: 0;
+}
+
+.pips {
+  display: flex;
+  gap: 0.22rem;
+  margin-top: 0.28rem;
+}
+
+.pip {
+  flex: 1 1 0;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.pip--on {
+  background: var(--accent);
+}
+
+/* Gegenstände: Karten mit Zeichen, Name und Angaben */
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.items--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--panel-hi);
+}
+
+.item__icon {
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.45rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.item__icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: currentColor;
+  display: block;
+}
+
+.item__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.item__cap {
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.item__name {
+  font-size: 0.85rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.item__gap {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--border-hi);
+}
+
+.item__meta {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* „Benutzen" an einem Vorrat – klein, rechts, ohne die Karte umzubrechen */
+.item__use {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border-hi);
+  border-radius: 0.45rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.item__use:active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.item--empty {
+  border-style: dashed;
+  background: transparent;
+}
+
+.item--empty .item__icon {
+  background: transparent;
+  color: var(--border-hi);
+}
+
+.item--empty .item__name {
+  color: var(--text-dim);
+}
+
+.pmenu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pmenu .btn {
+  width: 100%;
+  text-align: left;
+}
+
+.pempty {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+/* ── Weltgeschehen: was hinter der Bühne geschah ── */
+
+.chronicle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.7rem 0.8rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.chronicle__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.chronicle__place {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}
+
+.chronicle__title {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.chronicle__text {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.chronicle__heard {
+  margin: 0;
+  padding-top: 0.15rem;
+  font-size: 0.78rem;
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--accent);
+}
+
+/* Aufgaben */
+.quest {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.quest:last-child {
+  border-bottom: none;
+}
+
+.quest__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.quest__title {
+  flex: 1 1 auto;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.quest__pill {
+  flex: 0 0 auto;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.65rem;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+}
+
+.quest__meta {
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+}
+
+.quest__text {
+  margin-top: 0.35rem;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+/* Die Belohnung ist der Grund, warum man eine Aufgabe annimmt – sie steht
+   farbig abgesetzt, bis sie ausgezahlt ist. */
+.quest__reward {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--accent, #9ec1ff);
+}
+
+.quest__reward--paid {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+
+.reduce-motion .vital__fill {
+  transition: none;
+}
+
+/* Die Karte aus dem Spiel heraus: der Bildschirm darf die Höhe füllen */
+.screen--world.screen--active {
+  height: calc(100dvh
+    - max(1.25rem, env(safe-area-inset-top))
+    - max(1.25rem, env(safe-area-inset-bottom)));
+}
+
+.screen--world .map {
+  flex: 1 1 auto;
+  min-height: 16rem;
+}
+
+/* ═══════════════════ Hintergrund-Effekte ═══════════════════
+   Eine feste Ebene hinter allen Fenstern. Sie nimmt keine Klicks an und
+   folgt den Farbvariablen aus den Darstellungs-Optionen:
+   --fx (Farbe), --fx-soft/--fx-faint (Transparenzstufen),
+   --fx-amount (Stärke 0…1). Die Form wählt [data-fx] am body. */
+
+.fx {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: 100vw;
+  height: 100%;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Die Partikel selbst zeichnet eine Leinwand – jedes Partikel einzeln,
+   damit sich nichts wiederholt. Sie liegt hinter dem Inhalt und nimmt
+   keine Klicks an. */
+.fx__canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+}
+
+/* Das Farbfeld ohne Knopf daneben darf die Zeile füllen. */
+.field__color--wide {
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.15rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+/* Der Inhalt liegt über dem Effekt. */
+#app {
+  position: relative;
+  z-index: 1;
+}
+
+
+/* ── Randabdunklung: gibt der Fläche Tiefe, liegt über dem Effekt ── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 42%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+body[data-vignette="on"]::after {
+  opacity: 1;
+}
+
+/* Bei „Bewegungen reduzieren" stehen die Partikel still – sichtbar bleiben
+   sie. Das ist die bewusste Ausnahme von der Regel: Deko aus, Information
+   bleibt. Wer gar keine Bewegung will, schaltet den Effekt ab. */

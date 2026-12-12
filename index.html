@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Weltenbuch">
+  <title>Weltenbuch</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Partikel hinter allen Fenstern. Die Leinwand legt das Skript an. -->
+  <div class="fx" id="fx" aria-hidden="true"></div>
+
+  <div id="app">
+
+    <!-- ───────── Startmenü ───────── -->
+    <section class="screen screen--active" id="screen-start">
+      <header class="brand">
+        <p class="brand__kicker">Rollenspiel-Engine</p>
+        <img class="brand__logo" src="art/logo.png" width="666" height="251"
+             alt="Weltenbuch">
+        <h1 class="brand__title brand__title--still">Weltenbuch</h1>
+        <p class="brand__sub">Jede Welt. Jede Geschichte.</p>
+      </header>
+
+      <nav class="menu">
+        <button class="menu__btn menu__btn--primary" data-action="goto:generate">
+          <span class="menu__sign" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 4.2l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z"/>
+              <path d="M18.6 3.4v3"/><path d="M17.1 4.9h3"/>
+            </svg>
+          </span>
+          <span class="menu__text">
+            <span class="menu__label">Welt generieren</span>
+            <span class="menu__hint">Neue Welt per KI erschaffen</span>
+          </span>
+        </button>
+        <button class="menu__btn" id="resume-btn" data-action="goto:resume" hidden>
+          <span class="menu__sign" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8.5 5.6v12.8l10-6.4z"/>
+            </svg>
+          </span>
+          <span class="menu__text">
+            <span class="menu__label">Fortsetzen</span>
+            <span class="menu__hint" id="resume-hint">Zuletzt gespielte Welt</span>
+          </span>
+        </button>
+        <button class="menu__btn" data-action="goto:load">
+          <span class="menu__sign" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 4.6h10.4L19.4 8.6V19a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V5.1a.5.5 0 0 1 .5-.5z"/>
+              <path d="M8.2 4.6v5.6h7V4.6"/>
+              <path d="M8.2 13.2h7.6v6.3H8.2z"/>
+            </svg>
+          </span>
+          <span class="menu__text">
+            <span class="menu__label">Welt laden</span>
+            <span class="menu__hint">Gespeicherte Welt fortsetzen</span>
+          </span>
+        </button>
+        <button class="menu__btn" data-action="goto:options">
+          <span class="menu__sign" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.23 2.87L13.77 2.87L13.6 5.08L15.76 5.98L17.2 4.29L19.71 6.8L18.02 8.24L18.92 10.4L21.13 10.23L21.13 13.77L18.92 13.6L18.02 15.76L19.71 17.2L17.2 19.71L15.76 18.02L13.6 18.92L13.77 21.13L10.23 21.13L10.4 18.92L8.24 18.02L6.8 19.71L4.29 17.2L5.98 15.76L5.08 13.6L2.87 13.77L2.87 10.23L5.08 10.4L5.98 8.24L4.29 6.8L6.8 4.29L8.24 5.98L10.4 5.08Z"/>
+              <circle cx="12" cy="12" r="3.2"/>
+            </svg>
+          </span>
+          <span class="menu__text">
+            <span class="menu__label">Optionen</span>
+            <span class="menu__hint">KI-Endpunkte, Bildgenerierung, Darstellung</span>
+          </span>
+        </button>
+      </nav>
+
+      <footer class="version">v0.3 · alle Daten bleiben lokal</footer>
+    </section>
+
+    <!-- ───────── Welt generieren ───────── -->
+    <section class="screen" id="screen-generate">
+      <header class="bar">
+        <button class="bar__back" data-action="back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title">Welt generieren</h2>
+      </header>
+
+      <form class="form" id="form-world" novalidate>
+        <fieldset class="card">
+          <legend class="card__title">Spielregeln</legend>
+          <p class="card__note">Zwei Entscheidungen, die bestimmen, wie hart diese Welt ist.</p>
+
+          <label class="switch">
+            <input type="checkbox" name="world.survival" id="world-survival">
+            <span class="switch__track"><span class="switch__dot"></span></span>
+            <span class="switch__text">Survival-Modus – Hunger und Durst</span>
+          </label>
+          <p class="card__note">Ist er an, werden Hunger und Durst gerechnet und sinken mit jedem Tag – zwei getrennte Werte: Essen stillt den Hunger, Trinken den Durst. Ist er aus, kommen beide in dieser Welt gar nicht vor.</p>
+
+          <label class="switch">
+            <input type="checkbox" name="world.hardcore" id="world-hardcore">
+            <span class="switch__track"><span class="switch__dot"></span></span>
+            <span class="switch__text">Hardcore-Modus – endgültiger Tod</span>
+          </label>
+          <p class="card__note">Was geschieht bei 0 Lebensenergie? Ist er aus, findet die Erzählung einen Ausweg – die Figur wird gerettet oder mit einer Erklärung neu eingesetzt. Ist er an, stirbt sie: Die Erzählerin schreibt einen Schluss, danach wird diese Welt gelöscht.</p>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend class="card__title">Welt</legend>
+
+          <div class="field">
+            <label class="field__label" for="world-name">Name der Welt</label>
+            <div class="field__row">
+              <input class="field__input" type="text" name="world.name" id="world-name"
+                     placeholder="z. B. Aethermoor" autocomplete="off" maxlength="80">
+              <button class="btn btn--icon" type="button" data-action="roll:name"
+                      aria-label="Namen per KI auswürfeln" title="Namen per KI auswürfeln">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3.5" y="3.5" width="17" height="17" rx="4.5"></rect>
+                  <circle cx="8.6" cy="8.6" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="15.4" cy="8.6" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="8.6" cy="15.4" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="15.4" cy="15.4" r="1.3" fill="currentColor" stroke="none"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="world-premise">
+              Beschreibung
+              <span class="field__tag">Primärquelle</span>
+            </label>
+            <textarea class="field__input field__area field__area--prose" name="world.premise"
+                      id="world-premise" rows="7"
+                      placeholder="Beschreibe die Welt frei: Schauplatz, Zeit, Konflikte, Besonderheiten …"></textarea>
+            <p class="field__hint">Was hier steht, gibt den Ausschlag. Je mehr du schreibst, desto treffender wird die Welt.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend class="card__title">Vorgaben</legend>
+          <p class="card__note">Beide Felder sind optional. Was du auswählst, fließt zusätzlich in die Generierung ein.</p>
+
+          <label class="field">
+            <span class="field__label">Genre</span>
+            <select class="field__input" name="world.genre">
+              <option value="">Keine Vorgabe</option>
+              <optgroup label="Fantasy">
+                <option>High Fantasy</option>
+                <option>Dark Fantasy</option>
+                <option>Low Fantasy</option>
+                <option>Märchen / Fabel</option>
+                <option>Urban Fantasy</option>
+                <option>Mythologie / Götterwelt</option>
+              </optgroup>
+              <optgroup label="Zukunft">
+                <option>Science Fiction</option>
+                <option>Space Opera</option>
+                <option>Cyberpunk</option>
+                <option>Biopunk</option>
+                <option>Solarpunk</option>
+                <option>Dystopie</option>
+                <option>Postapokalypse</option>
+                <option>Endzeit / Survival</option>
+                <option>Zeitreise</option>
+              </optgroup>
+              <optgroup label="Andere Zeiten">
+                <option>Steampunk</option>
+                <option>Dieselpunk</option>
+                <option>Historisch</option>
+                <option>Antike</option>
+                <option>Mittelalter</option>
+                <option>Piraten / Seefahrt</option>
+                <option>Western</option>
+              </optgroup>
+              <optgroup label="Gegenwart">
+                <option>Gegenwart / Alltag</option>
+                <option>Krimi / Noir</option>
+                <option>Thriller / Spionage</option>
+                <option>Horror</option>
+                <option>Mystery / Verschwörung</option>
+                <option>Romance / Drama</option>
+              </optgroup>
+              <optgroup label="Querfeldein">
+                <option>Wuxia / Kampfkunst</option>
+                <option>Nordisch / Saga</option>
+                <option>Orientalisch / Märchenwelt</option>
+                <option>Kolonial / Abenteuer</option>
+                <option>Comedy / Parodie</option>
+                <option>Slice of Life</option>
+              </optgroup>
+              <optgroup label="Erwachsen">
+                <option>Grimdark</option>
+                <option>Splatter / Exploitation</option>
+                <option>Dark Romance</option>
+                <option>Erotik / Erwachsen</option>
+              </optgroup>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Ton</span>
+            <select class="field__input" name="world.tone">
+              <option value="">Keine Vorgabe</option>
+              <optgroup label="Grundstimmung">
+                <option>Ausgewogen</option>
+                <option>Fröhlich / hoffnungsvoll</option>
+                <option>Düster / hoffnungslos</option>
+                <option>Melancholisch</option>
+                <option>Unheimlich / Grusel</option>
+                <option>Verträumt / märchenhaft</option>
+                <option>Noir / fatalistisch</option>
+              </optgroup>
+              <optgroup label="Tempo und Maß">
+                <option>Knapp / lakonisch</option>
+                <option>Rasant / gehetzt</option>
+                <option>Bedächtig / Alltag</option>
+                <option>Poetisch / bildreich</option>
+                <option>Episch / heroisch</option>
+              </optgroup>
+              <optgroup label="Haltung">
+                <option>Humorvoll</option>
+                <option>Verrückt / absurd</option>
+                <option>Satirisch</option>
+                <option>Nüchtern / sachlich</option>
+                <option>Pulp / überzeichnet</option>
+              </optgroup>
+              <optgroup label="Stoff">
+                <option>Romantisch</option>
+                <option>Brutal / gnadenlos</option>
+                <option>Geheimnisvoll</option>
+              </optgroup>
+              <optgroup label="Erwachsen">
+                <option>Explizit / unverblümt</option>
+                <option>Lasziv / sinnlich</option>
+                <option>Grimmig / blutig</option>
+                <option>Roh / vulgär</option>
+              </optgroup>
+            </select>
+          </label>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend class="card__title">Umfang</legend>
+          <p class="card__note">Bestimmt Größe und Detailtiefe der Welt – und damit die Karte: mehr Landstriche, Orte, Personen und Aufgaben.</p>
+
+          <label class="field">
+            <span class="field__label">Komplexität <output class="field__out" id="out-complex">3 – Reich</output></span>
+            <input class="field__range" type="range" name="world.complexity" id="world-complexity"
+                   min="1" max="5" step="1" value="3">
+          </label>
+          <div class="ticks" aria-hidden="true">
+            <span>Dorf</span><span>Tal</span><span>Reich</span><span>Kontinent</span><span>Welt</span>
+          </div>
+        </fieldset>
+
+        <details class="adv" id="world-preview" hidden>
+          <summary class="adv__summary">Auftrag an die KI ansehen</summary>
+          <pre class="brief" id="world-brief"></pre>
+        </details>
+
+        <div class="form__actions">
+          <button class="btn btn--primary" type="submit">Welt erschaffen</button>
+        </div>
+        <p class="status" id="status-world" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <!-- ───────── Weltvorschau ───────── -->
+    <section class="screen" id="screen-preview">
+      <header class="bar">
+        <button class="bar__back" data-action="preview:back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title">Weltvorschau</h2>
+      </header>
+
+      <h3 class="preview__name" id="preview-world-title">Welt</h3>
+      <p class="world__tagline" id="preview-world-tagline" hidden></p>
+
+      <div class="map map--preview" id="preview-map">
+        <div class="map__canvas" id="preview-map-canvas">
+          <svg class="map__art" id="preview-map-art" viewBox="0 0 100 100" role="img"
+               aria-label="Karte der Welt"></svg>
+          <div class="map__markers" id="preview-map-markers"></div>
+        </div>
+        <div class="map__zoom">
+          <button class="btn btn--icon" type="button" data-action="zoom:in" aria-label="Hineinzoomen">+</button>
+          <button class="btn btn--icon" type="button" data-action="zoom:out" aria-label="Herauszoomen">−</button>
+          <button class="btn btn--icon" type="button" data-action="zoom:reset" aria-label="Ansicht zurücksetzen">⟳</button>
+        </div>
+      </div>
+
+      <div class="map__filters">
+        <span class="chip chip--on">Orte <span id="preview-count-place">0</span></span>
+        <span class="chip chip--on">Wahrzeichen <span id="preview-count-landmark">0</span></span>
+        <span class="chip chip--on">Personen <span id="preview-count-person">0</span></span>
+        <span class="chip chip--on">Aufgaben <span id="preview-count-quest">0</span></span>
+      </div>
+
+      <fieldset class="card">
+        <legend class="card__title">Die Welt</legend>
+        <p class="preview__text" id="preview-description"></p>
+        <dl class="look" id="preview-facts"></dl>
+      </fieldset>
+
+      <div class="form__actions form__actions--split">
+        <button class="btn" type="button" data-action="preview:back">Neu generieren</button>
+        <button class="btn btn--primary" type="button" data-action="preview:next">Weiter zum Charakter</button>
+      </div>
+    </section>
+
+    <!-- ───────── Welt laden ───────── -->
+    <section class="screen" id="screen-load">
+      <header class="bar">
+        <button class="bar__back" data-action="back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title">Welt laden</h2>
+        <button class="bar__action" type="button" id="load-edit" data-action="load:edit"
+                aria-pressed="false">Löschen</button>
+      </header>
+      <p class="load__hint" id="load-hint" hidden>
+        Wähle die Welt, die gelöscht werden soll. Gefragt wird vorher noch einmal.
+      </p>
+      <button class="btn load__sweep" type="button" id="load-sweep" data-action="load:sweep" hidden>
+        Alle Entwürfe ohne Figur löschen
+      </button>
+      <p class="placeholder" id="load-empty">Hier erscheinen deine gespeicherten Welten und Spielstände.</p>
+      <div class="loads" id="load-list"></div>
+    </section>
+
+    <!-- ───────── Weltarchiv ───────── -->
+    <section class="screen" id="screen-archive">
+      <header class="bar">
+        <button class="bar__back" data-action="archive:back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title">Weltarchiv</h2>
+      </header>
+
+      <p class="archive__intro">
+        Alles, was die Welt betrifft, liegt hier als kurzer Eintrag mit Tags.
+        Im Spiel holt der Datenpfleger daraus nur den Ausschnitt, der gerade gebraucht wird.
+      </p>
+
+      <label class="field">
+        <span class="field__label">Suchen</span>
+        <input class="field__input" type="search" id="archive-search"
+               autocomplete="off" spellcheck="false"
+               placeholder="Name, Ort oder Stichwort …">
+      </label>
+
+      <div class="field">
+        <span class="field__label">Tags</span>
+        <div class="chips" id="archive-tag-list"></div>
+      </div>
+
+      <p class="status" id="archive-status" role="status" aria-live="polite"></p>
+
+      <div class="archive__list" id="archive-list"></div>
+
+      <div class="archive__chronicle" id="archive-chronicle" hidden></div>
+    </section>
+
+    <!-- ───────── Weltkarte ───────── -->
+    <section class="screen" id="screen-world">
+      <header class="bar">
+        <button class="bar__back" data-action="back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title" id="world-title">Welt</h2>
+      </header>
+
+      <p class="world__tagline" id="world-tagline" hidden></p>
+
+      <div class="map" id="map">
+        <div class="map__canvas" id="map-canvas">
+          <svg class="map__art" id="map-art" viewBox="0 0 100 100" role="img"
+               aria-label="Karte der Welt"></svg>
+          <div class="map__markers" id="map-markers"></div>
+        </div>
+        <div class="map__zoom">
+          <button class="btn btn--icon" type="button" data-action="zoom:in" aria-label="Hineinzoomen">+</button>
+          <button class="btn btn--icon" type="button" data-action="zoom:out" aria-label="Herauszoomen">−</button>
+          <button class="btn btn--icon" type="button" data-action="zoom:reset" aria-label="Ansicht zurücksetzen">⟳</button>
+        </div>
+
+        <div class="map__cellbox" id="map-cell" hidden>
+          <button class="map__cellbox-close" type="button" data-action="cell:close"
+                  aria-label="Feldinformation schließen">×</button>
+          <p class="map__cellbox-title" id="map-cell-title"></p>
+          <dl class="map__cellbox-rows" id="map-cell-rows"></dl>
+        </div>
+      </div>
+
+      <!-- Werkzeugzeile unter der Karte: links das aufklappbare Filtermenü,
+           rechts das Steuerkreuz. Das Menü bleibt offen, bis man es schließt. -->
+      <div class="maptools">
+        <div class="maptools__left">
+          <button class="maptools__toggle" type="button" id="map-menu-btn"
+                  data-action="map:menu" aria-expanded="false" aria-controls="map-menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>
+            </svg>
+            <span>Anzeige</span>
+          </button>
+
+          <div class="mapmenu" id="map-menu" hidden>
+            <button class="chip chip--on" type="button" data-action="filter:place" aria-pressed="true">Orte <span id="count-place">0</span></button>
+            <button class="chip chip--on" type="button" data-action="filter:landmark" aria-pressed="true">Wahrzeichen <span id="count-landmark">0</span></button>
+            <button class="chip chip--on" type="button" data-action="filter:person" aria-pressed="true">Personen <span id="count-person">0</span></button>
+            <button class="chip chip--on" type="button" data-action="filter:quest" aria-pressed="true">Aufgaben <span id="count-quest">0</span></button>
+          </div>
+        </div>
+
+        <div class="walkpad" id="walkpad" role="group" aria-label="Reisen">
+          <button class="walkpad__btn walkpad__btn--n" type="button" data-action="walk:-1:0" aria-label="Nach Norden">▲</button>
+          <button class="walkpad__btn walkpad__btn--w" type="button" data-action="walk:0:-1" aria-label="Nach Westen">◀</button>
+          <button class="walkpad__btn walkpad__btn--e" type="button" data-action="walk:0:1" aria-label="Nach Osten">▶</button>
+          <button class="walkpad__btn walkpad__btn--s" type="button" data-action="walk:1:0" aria-label="Nach Süden">▼</button>
+        </div>
+      </div>
+
+      <p class="walkpad__hint" id="walkpad-hint"></p>
+
+      <p class="hint">Tippe einen Marker an für Beschreibung und Profil.</p>
+      <p class="status" id="status-worldmap" role="status" aria-live="polite"></p>
+
+      <button class="btn btn--ghost" type="button" data-action="world:toggle">
+        Weiter im Spiel
+      </button>
+    </section>
+
+    <!-- ───────── Charakter erstellen ───────── -->
+    <section class="screen" id="screen-character">
+      <header class="bar">
+        <button class="bar__back" data-action="back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title">Charakter erstellen</h2>
+      </header>
+
+      <form class="form" id="form-character" novalidate>
+        <fieldset class="card">
+          <legend class="card__title">Figur</legend>
+          <p class="card__note" id="char-world"></p>
+
+          <div class="field">
+            <label class="field__label" for="char-name">Name</label>
+            <div class="field__row">
+              <input class="field__input" type="text" name="char.name" id="char-name"
+                     placeholder="z. B. Mira Falk" autocomplete="off" maxlength="80">
+              <button class="btn btn--icon" type="button" data-action="roll:char-name"
+                      aria-label="Namen per KI auswürfeln" title="Namen per KI auswürfeln">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3.5" y="3.5" width="17" height="17" rx="4.5"></rect>
+                  <circle cx="8.6" cy="8.6" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="15.4" cy="8.6" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="8.6" cy="15.4" r="1.3" fill="currentColor" stroke="none"></circle>
+                  <circle cx="15.4" cy="15.4" r="1.3" fill="currentColor" stroke="none"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="char-premise">
+              Beschreibung
+              <span class="field__tag">Primärquelle</span>
+            </label>
+            <textarea class="field__input field__area field__area--prose" name="char.premise"
+                      id="char-premise" rows="6" maxlength="2000"
+                      placeholder="Wer ist deine Figur? Herkunft, Beruf, Wesen, Stärken, Schwächen …"></textarea>
+            <span class="field__hint">Die KI leitet daraus Aussehen, Ausrüstung und Werte ab. Die Werte kannst du danach anpassen.</span>
+          </div>
+
+          <div class="form__actions">
+            <button class="btn" type="submit">Figur entwerfen</button>
+          </div>
+          <p class="status" id="status-char" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <fieldset class="card" id="char-stats" hidden>
+          <legend class="card__title">Werte</legend>
+          <p class="card__note" id="char-stats-note"></p>
+
+          <div class="stats">
+            <h3 class="stats__title">Statuswerte</h3>
+            <div class="gauges" id="char-resource-gauges"></div>
+            <div class="stats__list" id="char-resource-list"></div>
+          </div>
+
+          <div class="stats">
+            <h3 class="stats__title">Herkunft</h3>
+            <p class="card__note" id="char-origin-note"></p>
+            <div class="chips" id="char-origin-list"></div>
+          </div>
+
+          <div class="stats">
+            <h3 class="stats__title">Eigenschaften</h3>
+            <div class="stats__list" id="char-attribute-list"></div>
+          </div>
+
+          <div class="stats" id="char-skills-block" hidden>
+            <h3 class="stats__title">Fertigkeiten</h3>
+            <div class="stats__list" id="char-skill-list"></div>
+          </div>
+
+          <p class="field__hint" id="char-carry"></p>
+        </fieldset>
+
+        <fieldset class="card" id="char-look-card" hidden>
+          <legend class="card__title">Aussehen &amp; Ausrüstung</legend>
+          <p class="card__note">Aus deiner Beschreibung abgeleitet – so tritt die Figur in der Welt auf.</p>
+
+          <p class="pblock__text" id="char-concept" hidden></p>
+
+          <div class="stats">
+            <h3 class="stats__title">Aussehen</h3>
+            <dl class="look" id="char-look-list"></dl>
+          </div>
+
+          <div class="stats">
+            <h3 class="stats__title">Ausrüstung</h3>
+            <dl class="look" id="char-gear-list"></dl>
+          </div>
+
+          <p class="field__hint" id="char-inventory" hidden></p>
+        </fieldset>
+
+        <fieldset class="card" id="char-portrait-card" hidden>
+          <legend class="card__title">Porträt</legend>
+
+          <div class="portrait" id="char-portrait" aria-hidden="true">
+            <span class="portrait__hint">…</span>
+          </div>
+
+          <div class="form__actions">
+            <button class="btn btn--ghost" type="button" data-action="char:portrait">
+              Neu zeichnen
+            </button>
+            <button class="btn btn--ghost" type="button" data-action="prompt:portrait">
+              Prompt
+            </button>
+          </div>
+          <p class="status" id="char-portrait-note" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <div class="form__actions">
+          <button class="btn btn--primary" type="button" data-action="char:confirm" disabled>
+            Charakter übernehmen
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ───────── Zusammenfassung vor dem Spiel ───────── -->
+    <section class="screen" id="screen-summary">
+      <header class="bar">
+        <button class="bar__back" data-action="summary:back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title">Bereit zum Spielen</h2>
+      </header>
+
+      <fieldset class="card">
+        <legend class="card__title">Welt</legend>
+        <h3 class="preview__name" id="summary-world-name"></h3>
+        <p class="world__tagline" id="summary-world-tagline" hidden></p>
+        <dl class="look" id="summary-world-facts"></dl>
+        <p class="preview__text" id="summary-world-text"></p>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend class="card__title">Charakter</legend>
+        <div class="summary__hero">
+          <div class="portrait portrait--small" id="summary-portrait">
+            <span class="portrait__hint">?</span>
+          </div>
+          <div class="summary__id">
+            <p class="summary__name" id="summary-char-name"></p>
+            <p class="card__note" id="summary-char-age" hidden></p>
+            <p class="card__note" id="summary-char-concept"></p>
+          </div>
+        </div>
+
+        <div class="stats">
+          <h3 class="stats__title">Statuswerte</h3>
+          <div class="gauges" id="summary-gauges"></div>
+        </div>
+
+        <div class="stats">
+          <h3 class="stats__title">Eigenschaften</h3>
+          <dl class="look" id="summary-attrs"></dl>
+        </div>
+
+        <div class="stats" id="summary-skills-block" hidden>
+          <h3 class="stats__title">Fertigkeiten</h3>
+          <dl class="look" id="summary-skills"></dl>
+        </div>
+      </fieldset>
+
+      <div class="form__actions form__actions--split">
+        <button class="btn" type="button" data-action="summary:back">Zurück zum Charakter</button>
+        <button class="btn btn--primary" type="button" data-action="summary:start">Spiel beginnen</button>
+      </div>
+    </section>
+
+    <!-- ───────── Optionen ───────── -->
+    <section class="screen" id="screen-options">
+      <header class="bar">
+        <button class="bar__back" data-action="back" aria-label="Zurück">‹</button>
+        <h2 class="bar__title">Optionen</h2>
+      </header>
+
+      <form class="form" id="form-options" novalidate>
+
+        <!-- ── Text-KI ── -->
+        <details class="card fold" id="fold-text" open>
+          <summary class="fold__summary">Text-KI</summary>
+          <p class="card__note">OpenAI-kompatibler Endpunkt. Jeder Anbieter mit <code>/chat/completions</code> funktioniert.</p>
+
+          <div class="field">
+            <span class="field__label">Gemerkte Endpunkte</span>
+            <div class="field__row">
+              <select class="field__input" id="profile-list" aria-label="Gemerkte Endpunkte">
+                <option value="">– nicht gemerkt –</option>
+              </select>
+              <button class="btn btn--small" type="button" data-action="profile:save"
+                      title="Aktuelle Adresse, Key und Modell unter diesem Namen merken">Merken</button>
+              <button class="btn btn--icon" type="button" data-action="profile:forget" id="profile-forget"
+                      aria-label="Gewähltes Profil löschen" title="Gewähltes Profil löschen" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16"/><path d="M9 7V5h6v2"/>
+                  <path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>
+                </svg>
+              </button>
+            </div>
+            <span class="field__hint" id="profile-hint">Ein Profil merkt sich Adresse, Key, Modell und Abtastwerte – nicht den Systemprompt. Auswählen füllt das Formular, gespeichert wird mit „Speichern“.</span>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Basis-URL</span>
+            <input class="field__input" type="url" name="text.baseUrl"
+                   inputmode="url" autocomplete="off" spellcheck="false"
+                   placeholder="https://api.openai.com/v1">
+          </label>
+
+          <label class="field">
+            <span class="field__label">API-Key</span>
+            <input class="field__input" type="password" name="text.apiKey"
+                   autocomplete="off" spellcheck="false" placeholder="sk-…">
+          </label>
+
+          <div class="field">
+            <span class="field__label">Modell</span>
+            <div class="field__row">
+              <input class="field__input" type="text" name="text.model"
+                     autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini">
+              <button class="btn btn--icon" type="button" data-action="models:text"
+                      aria-label="Verfügbare Modelle vom Anbieter laden"
+                      title="Verfügbare Modelle vom Anbieter laden">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+                </svg>
+              </button>
+            </div>
+            <select class="field__input" data-model-list="text" hidden
+                    aria-label="Verfügbare Text-Modelle"></select>
+            <span class="field__hint" id="model-hint-text">Mit dem Knopf die verfügbaren Modelle vom Anbieter abrufen.</span>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Temperatur <output class="field__out" id="out-temp">0.8</output></span>
+            <input class="field__range" type="range" name="text.temperature"
+                   min="0" max="2" step="0.1" value="0.8">
+          </label>
+
+          <details class="adv">
+            <summary class="adv__summary">Erweiterte Einstellungen</summary>
+
+            <label class="field">
+              <span class="field__label">Systemprompt</span>
+              <textarea class="field__input field__area" name="text.systemPrompt" rows="4"
+                        spellcheck="false"
+                        placeholder="Wird jeder Anfrage vorangestellt"></textarea>
+              <span class="field__hint">Gilt für alle Text-Anfragen der App.</span>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Max. Antwort-Tokens</span>
+              <input class="field__input" type="number" name="text.maxTokens"
+                     min="0" step="1" inputmode="numeric" placeholder="0">
+              <span class="field__hint">0 = automatisch 20000. Begrenzt nur die Ausgabe – ungenutzter Puffer kostet nichts.</span>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Top-P <output class="field__out" id="out-topp">1.00</output></span>
+              <input class="field__range" type="range" name="text.topP"
+                     min="0" max="1" step="0.05" value="1">
+            </label>
+
+            <label class="field">
+              <span class="field__label">Zusätzliche Header</span>
+              <textarea class="field__input field__area" name="text.extraHeaders" rows="3"
+                        spellcheck="false" placeholder='{"HTTP-Referer": "https://…"}'></textarea>
+              <span class="field__hint">JSON-Objekt, falls dein Anbieter eigene Header verlangt.</span>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Erzählstimme</span>
+              <textarea class="field__input field__area" name="text.voicePrompt" rows="4"
+                        spellcheck="false"
+                        placeholder="Wie die Spielleitung formuliert – Ton, Tempo, Bilddichte"></textarea>
+              <span class="field__hint">Gilt <strong>nur</strong> für die Spielleitung. Der Datenpfleger und der Chronist sehen das Feld nicht.</span>
+            </label>
+          </details>
+
+          <div class="card__actions">
+            <button class="btn btn--ghost" type="button" data-action="test:text">Text-KI testen</button>
+            <span class="status" id="status-text"></span>
+          </div>
+        </details>
+
+        <!-- ── Bildgenerierung ── -->
+        <details class="card fold" id="fold-image" open>
+          <summary class="fold__summary">Bildgenerierung</summary>
+          <p class="card__note">Eigener Endpunkt für Bilder. Key leer lassen, um den Text-Key zu verwenden.</p>
+
+          <label class="field">
+            <span class="field__label">Basis-URL</span>
+            <input class="field__input" type="url" name="image.baseUrl"
+                   inputmode="url" autocomplete="off" spellcheck="false"
+                   placeholder="https://api.openai.com/v1">
+          </label>
+
+          <label class="field">
+            <span class="field__label">API-Key</span>
+            <input class="field__input" type="password" name="image.apiKey"
+                   autocomplete="off" spellcheck="false" placeholder="leer = Text-Key">
+          </label>
+
+          <div class="field">
+            <span class="field__label">Modell</span>
+            <div class="field__row">
+              <input class="field__input" type="text" name="image.model"
+                     autocomplete="off" spellcheck="false" placeholder="gpt-image-1">
+              <button class="btn btn--icon" type="button" data-action="models:image"
+                      aria-label="Verfügbare Bildmodelle vom Anbieter laden"
+                      title="Verfügbare Bildmodelle vom Anbieter laden">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+                </svg>
+              </button>
+            </div>
+            <select class="field__input" data-model-list="image" hidden
+                    aria-label="Verfügbare Bildmodelle"></select>
+            <span class="field__hint" id="model-hint-image">Mit dem Knopf die verfügbaren Modelle abrufen – Bildmodelle stehen oben.</span>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Weg zur Bilderzeugung</span>
+            <select class="field__input field__select" name="image.transport" id="image-transport">
+              <option value="auto">Automatisch – alle Wege probieren</option>
+              <option value="or">/images (OpenRouter und Gleiche)</option>
+              <option value="openai">/images/generations (OpenAI und Gleiche)</option>
+              <option value="chat">/chat/completions (mit modalities)</option>
+            </select>
+            <span class="field__hint">OpenRouter bietet Bilder über einen eigenen Endpunkt <code>/images</code> an – neuere Bildmodelle wie FLUX 3 laufen ausschließlich dort. „Automatisch" probiert alle Wege der Reihe nach.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Stil der Bilder</span>
+            <select class="field__input field__select" name="image.style" id="image-style">
+              <option value="">Kein Stil – nur eigener Prompt</option>
+            </select>
+            <span class="field__hint">Freiwillig. Wird mit dem Stil-Prompt darunter zu einer gemeinsamen Vorgabe verbunden.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Bildgröße (Pixel)</span>
+            <select class="field__input" name="image.size">
+              <option value="1024x1024">1024 × 1024 (quadratisch)</option>
+              <option value="1024x1536">1024 × 1536 (hoch)</option>
+              <option value="1536x1024">1536 × 1024 (breit)</option>
+            </select>
+            <span class="field__hint">Gilt für die Wege <code>/images/generations</code> und <code>/chat/completions</code>. Der <code>/images</code>-Weg leitet daraus nur das Seitenverhältnis ab.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Auflösung</span>
+            <select class="field__input" name="image.resolution" id="image-resolution">
+              <option value="auto">Automatisch – was das Modell hergibt</option>
+              <option value="512">512 (sehr klein)</option>
+              <option value="768">768 (klein)</option>
+              <option value="1K">1K</option>
+              <option value="1.5K">1,5K</option>
+              <option value="2K">2K</option>
+              <option value="2.5K">2,5K</option>
+              <option value="3.5K">3,5K</option>
+              <option value="4K">4K</option>
+            </select>
+            <span class="field__hint">Nur für den <code>/images</code>-Weg. Manche Bildmodelle nehmen statt Pixeln eine Stufe wie 1K oder 2K. „Automatisch" lässt das Feld weg und überlässt die Wahl dem Modell.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Seitenverhältnis</span>
+            <select class="field__input" name="image.aspect" id="image-aspect">
+              <option value="auto">Automatisch – aus der Bildgröße (1:1, 4:3, 3:4 …)</option>
+              <option value="1:1">1:1 (quadratisch)</option>
+              <option value="4:3">4:3 (breit)</option>
+              <option value="3:2">3:2 (breiter)</option>
+              <option value="16:9">16:9 (breitbild)</option>
+              <option value="3:4">3:4 (hoch)</option>
+              <option value="2:3">2:3 (höher)</option>
+              <option value="9:16">9:16 (hochformat)</option>
+            </select>
+            <span class="field__hint">Nur für den <code>/images</code>-Weg. Modelle, die nur bestimmte Verhältnisse kennen, runden auf das nächste passende.</span>
+          </label>
+
+          <details class="adv">
+            <summary class="adv__summary">Erweiterte Einstellungen</summary>
+
+            <label class="field">
+              <span class="field__label">Stil-Prompt</span>
+              <textarea class="field__input field__area" name="image.stylePrompt" rows="4"
+                        spellcheck="false"
+                        placeholder="Ergänzt den gewählten Stil, z. B. düsteres Licht, entsättigte Farben"></textarea>
+              <span class="field__hint">Wird dem gewählten Stil angehängt und sorgt für einheitliche Optik aller Bilder.</span>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Erwachsenen-Inhalt</span>
+              <label class="switch">
+                <input type="checkbox" name="image.adultHint" checked>
+                <span class="switch__track"><span class="switch__dot"></span></span>
+                <span class="switch__text">Unzensierte Darstellung im Bildprompt</span>
+              </label>
+              <span class="field__hint">Manche Bildmodelle lehnen die Anfrage dadurch ganz ab – dann hier abschalten.</span>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Antwortformat</span>
+              <select class="field__input field__select" name="image.responseFormat">
+                <option value="auto">Automatisch</option>
+                <option value="b64_json">Base64 (b64_json)</option>
+                <option value="url">URL</option>
+              </select>
+              <span class="field__hint">Automatisch erkennt beide Formate.</span>
+            </label>
+
+            <label class="field">
+              <span class="field__label">Zusätzliche Header</span>
+              <textarea class="field__input field__area" name="image.extraHeaders" rows="3"
+                        spellcheck="false" placeholder='{"X-Custom": "wert"}'></textarea>
+              <span class="field__hint">JSON-Objekt, falls dein Anbieter eigene Header verlangt.</span>
+            </label>
+          </details>
+
+          <div class="card__actions">
+            <button class="btn btn--ghost" type="button" data-action="test:image">Bild-KI testen</button>
+            <span class="status" id="status-image"></span>
+          </div>
+        </details>
+
+        <!-- ── Darstellung ── -->
+        <details class="card fold" id="fold-look" open>
+          <summary class="fold__summary">Darstellung</summary>
+          <p class="card__note">Farben, Schrift und Form der App. Die Vorschau unten zeigt jede Änderung sofort.</p>
+
+          <div class="field">
+            <span class="field__label">Vorlage</span>
+            <div class="swatches" id="theme-presets" role="group" aria-label="Farbvorlagen"></div>
+            <span class="field__hint">Eine Vorlage setzt alle drei Farben – danach einzeln feinjustierbar.</span>
+            <span class="field__hint" id="look-note"></span>
+          </div>
+
+          <div class="field__row">
+            <label class="field">
+              <span class="field__label">Hintergrund</span>
+              <input class="field__color" type="color" name="ui.background">
+            </label>
+            <label class="field">
+              <span class="field__label">Schrift</span>
+              <input class="field__color" type="color" name="ui.text">
+            </label>
+            <label class="field">
+              <span class="field__label">Akzent</span>
+              <input class="field__color" type="color" name="ui.accent">
+            </label>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Schriftart</span>
+            <select class="field__input field__select" name="ui.font">
+              <option value="system">System</option>
+              <option value="sans">Sans Serif</option>
+              <option value="serif">Serif</option>
+              <option value="mono">Monospace</option>
+              <option value="humanist">Humanistisch</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Textgröße <output class="field__out" id="out-scale"></output></span>
+            <input class="field__range" type="range" name="ui.scale" min="0.85" max="1.3" step="0.05">
+            <span class="field__hint">Skaliert die ganze Oberfläche, nicht nur den Fließtext.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Eckenrundung <output class="field__out" id="out-radius"></output></span>
+            <input class="field__range" type="range" name="ui.radius" min="0" max="24" step="2">
+          </label>
+
+          <label class="field">
+            <span class="field__label">Hintergrund-Effekt</span>
+            <select class="field__input field__select" name="ui.effect">
+              <option value="none">Keiner</option>
+              <optgroup label="Weiche Schwaden">
+                <option value="nebel">Nebel</option>
+                <option value="wolken">Wolken</option>
+                <option value="glut">Glut</option>
+              </optgroup>
+              <optgroup label="Schwebend">
+                <option value="staub">Staub</option>
+                <option value="sterne">Sternenstaub</option>
+                <option value="funken">Funken</option>
+                <option value="blasen">Blasen</option>
+              </optgroup>
+              <optgroup label="Fallend">
+                <option value="schnee">Schnee</option>
+                <option value="regen">Regen</option>
+                <option value="laub">Herbstlaub</option>
+              </optgroup>
+              <optgroup label="Ziehend">
+                <option value="wind">Windzug</option>
+              </optgroup>
+            </select>
+            <span class="field__hint">Echte Partikel hinter allen Fenstern. Bei „Bewegungen reduzieren“ stehen sie still.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Farbe der Partikel</span>
+            <input class="field__color field__color--wide" type="color" name="ui.effectColor">
+            <span class="field__hint">Gilt sofort bei der Auswahl.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Stärke <output class="field__out" id="out-fx"></output></span>
+            <input class="field__range" type="range" name="ui.effectStrength" min="0" max="100" step="1">
+            <span class="field__hint">Dichte und Deckkraft. 0 blendet den Effekt aus.</span>
+          </label>
+
+          <label class="switch">
+            <input type="checkbox" name="ui.vignette">
+            <span class="switch__track"><span class="switch__dot"></span></span>
+            <span class="switch__text">Randabdunklung</span>
+          </label>
+
+          <label class="switch">
+            <input type="checkbox" name="ui.compact">
+            <span class="switch__track"><span class="switch__dot"></span></span>
+            <span class="switch__text">Kompakte Abstände</span>
+          </label>
+
+          <label class="switch">
+            <input type="checkbox" name="ui.reduceMotion">
+            <span class="switch__track"><span class="switch__dot"></span></span>
+            <span class="switch__text">Bewegungen reduzieren</span>
+          </label>
+
+          <div class="preview">
+            <p class="preview__kicker">Vorschau</p>
+            <p class="preview__title">Die Sturmbrandküste</p>
+            <p class="preview__text">Ein Dorf aus windschiefen Holzhütten, in dem der Wind nie schweigt.</p>
+            <div class="preview__row">
+              <span class="preview__btn">Weiter</span>
+              <span class="preview__tag">Ort</span>
+            </div>
+            <div class="preview__bar"><span style="width:72%"></span></div>
+          </div>
+        </details>
+
+        <details class="card fold" id="fold-app" open>
+          <summary class="fold__summary">App-Fassung</summary>
+          <p class="card__note">
+            Auf diesem Gerät läuft <strong id="app-version">v0.3</strong>.
+          </p>
+          <p class="card__note">
+            Holt eine neue Fassung: wirft den gespeicherten Stand der App-Dateien weg und lädt die
+            Seite frisch vom Server. Deine Welten, Figuren und Einstellungen bleiben unberührt.
+            Läuft kein Server, bleibt es bei der jetzigen Fassung.
+          </p>
+          <div class="form__actions">
+            <button class="btn btn--ghost" type="button" data-action="update:refresh">
+              Neu laden
+            </button>
+          </div>
+        </details>
+
+        <div class="form__actions">
+          <button class="btn btn--primary" type="submit">Speichern</button>
+          <button class="btn btn--ghost" type="button" data-action="reset:settings">Zurücksetzen</button>
+        </div>
+
+        <p class="hint">Keys liegen ausschließlich lokal auf diesem Gerät (LocalStorage) und werden nur an die eingetragene Adresse gesendet.</p>
+      </form>
+    </section>
+
+    <!-- ───────── Spiel ───────── -->
+    <section class="screen screen--play" id="screen-play">
+      <header class="playbar">
+        <div class="vitals" id="play-vitals"></div>
+        <div class="playbar__clock" id="play-clock" aria-live="off" title="Tag und Uhrzeit"></div>
+        <button class="playbar__icon" type="button" data-action="play:menu"
+                aria-label="Menü öffnen" title="Menü">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="chat" id="play-chat" role="log" aria-live="polite"></div>
+
+      <form class="composer" id="form-play">
+        <div class="composer__row">
+          <textarea class="composer__input" id="play-input" rows="1" maxlength="2000"
+                    placeholder="Was tust du?"
+                    aria-label="Deine Handlung"></textarea>
+          <button class="composer__shot" type="button" data-action="play:picture"
+                  aria-label="Bild dieser Szene zeichnen" title="Bild dieser Szene zeichnen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2.4"/>
+              <circle cx="8.5" cy="10" r="1.6"/>
+              <path d="m4.5 17 4.6-4.4a1.6 1.6 0 0 1 2.2 0l3 2.9"/>
+              <path d="m14 15.4 2.2-2.1a1.6 1.6 0 0 1 2.2 0l1.6 1.5"/>
+            </svg>
+          </button>
+          <button class="composer__send" type="submit" aria-label="Senden">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>
+            </svg>
+          </button>
+        </div>
+        <p class="composer__hint">
+          <b>Tun</b> schreibst du hin. <b>Sagen</b> steht in „…“ –
+          <span class="composer__sample">Ich lehne mich vor: „Wer hat den Schlüssel?“</span>
+        </p>
+      </form>
+
+      <nav class="dock" aria-label="Spielbereiche">
+        <button class="dock__btn" type="button" data-action="play:character">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+          </svg>
+          <span>Charakter</span>
+        </button>
+
+        <button class="dock__btn" type="button" data-action="play:gear">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8V6a6 6 0 0 1 12 0v2"/>
+            <rect x="3.5" y="8" width="17" height="12.5" rx="2.5"/>
+            <path d="M9 12.5h6"/>
+          </svg>
+          <span>Ausrüstung</span>
+        </button>
+
+        <button class="dock__btn" type="button" data-action="play:quests">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 5h11"/><path d="M8 12h11"/><path d="M8 19h11"/>
+            <path d="m3 5 1.3 1.3L6.8 3.8"/><path d="m3 12 1.3 1.3 2.5-2.5"/>
+            <path d="M3.4 18.6h2.6"/>
+          </svg>
+          <span>Aufgaben</span>
+        </button>
+
+        <button class="dock__btn" type="button" data-action="play:map">
+          <span class="dock__sign" aria-hidden="true"></span>
+          <span>Karte</span>
+        </button>
+      </nav>
+
+      <!-- Menü, Charakter, Ausrüstung und Aufgaben im Spiel -->
+      <div class="overlay" id="play-overlay" hidden>
+        <div class="overlay__backdrop" data-action="play:close"></div>
+        <div class="overlay__panel" role="dialog" aria-modal="true"
+             aria-labelledby="play-overlay-title">
+          <header class="overlay__head">
+            <h3 class="overlay__title" id="play-overlay-title">Menü</h3>
+            <button class="overlay__close" type="button" data-action="play:close"
+                    aria-label="Schließen">×</button>
+          </header>
+          <div class="overlay__body" id="play-overlay-body"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet__backdrop" data-action="sheet:close"></div>
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-labelledby="sheet-name">
+      <div class="sheet__avatar" id="sheet-avatar" aria-hidden="true">?</div>
+      <h3 class="sheet__name" id="sheet-name"></h3>
+      <p class="sheet__role" id="sheet-role"></p>
+      <div class="gauges" id="sheet-gauges" hidden></div>
+      <p class="sheet__text" id="sheet-text"></p>
+      <ul class="sheet__links" id="sheet-links"></ul>
+      <button class="btn btn--accent" type="button" id="sheet-action" data-action="detail" hidden></button>
+      <button class="btn" type="button" id="sheet-trade" data-action="trade:open-sheet" hidden></button>
+      <button class="btn" type="button" data-action="sheet:close">Schließen</button>
+    </div>
+  </div>
+
+  <div class="photo" id="photo" hidden>
+    <div class="photo__backdrop" data-action="play:unphoto"></div>
+    <figure class="photo__panel">
+      <img class="photo__img" id="photo-img" alt="Szenenbild">
+      <div class="photo__actions">
+        <button class="btn" type="button" data-action="prompt:photo">Prompt zeigen</button>
+        <button class="btn" type="button" data-action="play:unphoto">Schließen</button>
+      </div>
+    </figure>
+  </div>
+
+  <!-- ───────── Bildprompt ansehen ─────────
+       Zeigt genau den Text, der an das Bildmodell gegangen ist. Ohne diese
+       Ansicht lässt sich nicht beurteilen, warum ein Bild nicht zur Szene passt. -->
+  <div class="overlay" id="prompt" hidden>
+    <div class="overlay__backdrop" data-action="prompt:close"></div>
+    <div class="overlay__panel" role="dialog" aria-modal="true"
+         aria-labelledby="prompt-title">
+      <header class="overlay__head">
+        <h3 class="overlay__title" id="prompt-title">Bildprompt</h3>
+        <button class="overlay__close" type="button" data-action="prompt:close"
+                aria-label="Schließen">✕</button>
+      </header>
+      <div class="overlay__body">
+        <p class="field__hint" id="prompt-note"></p>
+        <ul class="promptcheck" id="prompt-checks" hidden></ul>
+        <pre class="promptbox" id="prompt-text"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────── Handelsblatt ─────────
+       Der Handel gehört nicht in den Fließtext: Preise, Bestände und Beutel
+       lassen sich dort weder lesen noch vergleichen. Dieses Fenster zeigt nur
+       die Auslage – was der Händler sonst noch hat, bleibt hinter der
+       Offenbarungsregel. -->
+  <div class="overlay trade" id="trade" hidden>
+    <div class="overlay__backdrop" data-action="trade:close"></div>
+    <div class="overlay__panel trade__panel" role="dialog" aria-modal="true"
+         aria-labelledby="trade-title">
+      <header class="overlay__head">
+        <h3 class="overlay__title" id="trade-title">Handel</h3>
+        <button class="overlay__close" type="button" data-action="trade:close"
+                aria-label="Schließen">✕</button>
+      </header>
+      <div class="overlay__body trade__body">
+        <div class="trade__purses" id="trade-purses"></div>
+        <div class="trade__tabs" role="tablist" aria-label="Handelsart">
+          <button class="trade__tab is-active" type="button" role="tab"
+                  data-action="trade:tab:buy" aria-selected="true">Er verkauft</button>
+          <button class="trade__tab" type="button" role="tab"
+                  data-action="trade:tab:sell" aria-selected="false">Er kauft</button>
+        </div>
+        <p class="field__hint" id="trade-note"></p>
+        <ul class="trade__list" id="trade-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────── Rückfrage ─────────
+       Ein eigenes Fenster statt des Systemdialogs: es sieht aus wie der Rest
+       der App, lässt sich mit der Tastatur bedienen und später erweitern. -->
+  <div class="overlay ask" id="ask" hidden>
+    <div class="overlay__backdrop" data-action="ask:cancel"></div>
+    <div class="overlay__panel ask__panel" role="dialog" aria-modal="true"
+         aria-labelledby="ask-title" aria-describedby="ask-text">
+      <header class="overlay__head">
+        <h3 class="overlay__title" id="ask-title">Sicher?</h3>
+      </header>
+      <div class="overlay__body ask__body">
+        <p class="ask__text" id="ask-text"></p>
+        <div class="ask__actions">
+          <button class="btn" type="button" id="ask-no" data-action="ask:cancel">Abbrechen</button>
+          <button class="btn btn--danger" type="button" id="ask-yes" data-action="ask:ok">Löschen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+  <script>
+    // Service Worker: macht die App ohne Server startbar.
+    // Fehlt er, läuft alles wie bisher – nichts hängt daran.
+    //
+    // Wichtig: Ohne Server liefert der Service Worker die zuletzt gespeicherte
+    // Fassung. Damit eine neue Fassung trotzdem ankommt, wird bei jedem Start
+    // nach einer Aktualisierung gesucht, und sobald eine übernimmt, lädt die
+    // Seite sich genau einmal neu. Läuft kein Server, findet er nichts – dann
+    // bleibt alles, wie es ist.
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      const schonNeu = sessionStorage.getItem('fassung-gewechselt') === '1';
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (schonNeu) return;
+        sessionStorage.setItem('fassung-gewechselt', '1');
+        location.reload();
+      });
+
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').then((reg) => {
+          // Beim Start und danach stündlich nachsehen, ob es etwas Neues gibt.
+          reg.update().catch(() => null);
+          setInterval(() => reg.update().catch(() => null), 60 * 60 * 1000);
+        }).catch(() => null);
+      });
+    }
+  </script>
+</body>
+</html>

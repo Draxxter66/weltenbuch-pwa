@@ -1,0 +1,17 @@
+# Was ins Netz geht, entscheidet diese Datei mit.
+# Veröffentlicht wird nur die App selbst – nicht die Werkstatt.
+
+# Prüfläufe und Werkzeuge. Sie brauchen Node und laufen nur auf dem Gerät.
+dev/
+
+# Sicherungen und Probeläufe der Bilder
+.style.bak.css
+art/probe/
+
+# Arbeitsstände der IDE
+.pocketcode/
+.vscode/
+.DS_Store
+
+# Schlüssel gehören nie ins Repo: config.js bleibt leer,
+# der Key steht in den Optionen im localStorage des Geräts.
