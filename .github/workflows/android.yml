@@ -88,6 +88,34 @@ jobs:
             -Pandroid.injected.signing.key.alias=weltenbuch \
             -Pandroid.injected.signing.key.password=weltenbuch-signatur
 
+      - name: Fingerabdruck der Signatur festhalten
+        run: |
+          set -e
+          APK=app/android/app/build/outputs/apk/release/app-release.apk
+          # Das Zertifikat steckt in META-INF/*.RSA. Sein SHA-256 ist der Wert,
+          # an dem Android die Update-Fähigkeit festmacht.
+          mkdir -p dev/_apk
+          cd dev/_apk
+          unzip -o -q "../../$APK" 'META-INF/*'
+          ZERT=$(ls META-INF/*.RSA | head -1)
+          {
+            echo "apk-zertifikat-sha256=$(sha256sum "$ZERT" | cut -d' ' -f1)"
+            echo "zertifikat=$ZERT"
+            echo "fassung=$(sed -n 's/.*class=\"version\">\(v[0-9.]*\).*/\1/p' ../../index.html | head -1)"
+          } > signatur.txt
+          cat signatur.txt
+          if [ -f ../../app/keystore/fingerabdruck.txt ]; then
+            echo "--- Sollwert aus dem Repo ---"
+            cat ../../app/keystore/fingerabdruck.txt
+          fi
+
+      - name: Signatur bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: weltenbuch-signatur
+          path: dev/_apk/signatur.txt
+          if-no-files-found: error
+
       - name: APK bereitstellen
         uses: actions/upload-artifact@v4
         with:

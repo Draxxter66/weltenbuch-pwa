@@ -2721,6 +2721,358 @@ const Lore = (() => {
   };
 })();
 
+/* ═══════════════════ Sicherung ═══════════════════ */
+
+/*
+ * Alles, was ein Spielstand an Daten hat, in eine Datei – und wieder zurück.
+ *
+ * Das ist die Versicherung gegen den Totalverlust: Ohne sie ist ein
+ * deinstalliertes Update, ein geleerter Browserspeicher oder ein Gerätewechsel
+ * das Ende aller Welten. Die Daten liegen an drei Orten:
+ *
+ *   localStorage   Einstellungen, Weltenregister, Charaktere, Faltzustände
+ *   IndexedDB      Weltarchive (eine Datenbank je Welt) und Bilder
+ *
+ * Ein Export holt alle drei ein. Ein Import schreibt sie zurück, nachdem er die
+ * Datei geprüft hat – beschädigte Dateien überschreiben nichts.
+ *
+ * Bewusst NICHT enthalten: der Schlüssel der KI. Er steht in den Einstellungen,
+ * aber eine Sicherungsdatei kann herumliegen und weitergegeben werden; ein
+ * Konto-Schlüssel gehört nicht hinein. Er wird beim Import ausgenommen.
+ */
+const Backup = (() => {
+  const KENNUNG = 'weltenbuch-sicherung';
+  const FASSUNG = 2;
+
+  // Schlüssel, die nicht in die Datei gehören.
+  const AUSGENOMMEN = new Set(['apiKey', 'imageKey']);
+
+  function jetzt() {
+    try {
+      return new Date().toISOString();
+    } catch {
+      return '';
+    }
+  }
+
+  /** Alle localStorage-Einträge, die zu dieser App gehören. */
+  function einstellungenLesen() {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('kirpg.')) continue;
+        const raw = localStorage.getItem(key);
+        if (typeof raw !== 'string') continue;
+        try {
+          out[key] = JSON.parse(raw);
+        } catch {
+          // Keine JSON-Daten: als Zeichenkette mitnehmen, statt sie zu verlieren
+          out[key] = raw;
+        }
+      }
+    } catch {
+      // Kein Speicher: dann bleibt es leer
+    }
+    return out;
+  }
+
+  /** Den KI-Schlüssel aus den Einstellungen entfernen. */
+  function ohneSchluessel(daten) {
+    if (!daten || typeof daten !== 'object') return {};
+    const kopie = { ...daten };
+    for (const feld of AUSGENOMMEN) delete kopie[feld];
+    return kopie;
+  }
+
+  /**
+   * Eine vollständige Sicherung bauen.
+   * `melden` bekommt Zwischenstände – bei vielen Bildern dauert das sonst
+   * unerklärlich lange.
+   */
+  async function erstellen(melden = () => {}) {
+    const einstellungen = einstellungenLesen();
+    const welten = [];
+
+    // Weltarchive: eine Datenbank je Welt
+    let archiv = [];
+    try {
+      archiv = await Lore.worlds();
+    } catch {
+      archiv = [];
+    }
+
+    for (const eintrag of archiv) {
+      melden(`Archiv ${eintrag.worldId} …`);
+      let rows = [];
+      try {
+        rows = await Lore.all(eintrag.worldId);
+      } catch {
+        rows = [];
+      }
+      welten.push({ worldId: eintrag.worldId, archiv: rows });
+    }
+
+    // Bilder: Porträts und Szenenbilder
+    let bilder = [];
+    try {
+      const namen = await Images.keys();
+      for (let i = 0; i < namen.length; i += 1) {
+        if (i % 10 === 0) melden(`Bilder ${i + 1} von ${namen.length} …`);
+        const data = await Images.load(namen[i]);
+        if (data) bilder.push({ key: namen[i], data });
+      }
+    } catch {
+      bilder = [];
+    }
+
+    const register = Array.isArray(einstellungen['kirpg.worlds.v1'])
+      ? einstellungen['kirpg.worlds.v1']
+      : [];
+
+    return {
+      format: KENNUNG,
+      version: FASSUNG,
+      gemacht: jetzt(),
+      anzahl: {
+        welten: register.length,
+        archive: welten.length,
+        bilder: bilder.length,
+      },
+      // Der KI-Schlüssel steckt IN den Einstellungen, nicht daneben –
+      // eine Sicherungsdatei kann weitergegeben werden, also muss er raus.
+      einstellungen: (() => {
+        const kopie = { ...einstellungen };
+        const feld = 'kirpg.settings.v1';
+        if (kopie[feld] && typeof kopie[feld] === 'object') {
+          kopie[feld] = ohneSchluessel(kopie[feld]);
+        }
+        return kopie;
+      })(),
+      welten,
+      bilder,
+    };
+  }
+
+  /** Ist das eine Sicherung, die wir einlesen können? */
+  function pruefen(daten) {
+    if (!daten || typeof daten !== 'object') {
+      return { ok: false, grund: 'Die Datei enthält kein lesbares JSON.' };
+    }
+    if (daten.format !== KENNUNG) {
+      return {
+        ok: false,
+        grund: 'Das ist keine Weltenbuch-Sicherung — der Eintrag "format" fehlt oder passt nicht.',
+      };
+    }
+    const fassung = Number(daten.version);
+    if (!Number.isFinite(fassung) || fassung < 1) {
+      return { ok: false, grund: 'Die Sicherung nennt keine gültige Fassung.' };
+    }
+    if (fassung > FASSUNG) {
+      return {
+        ok: false,
+        grund: `Die Sicherung ist neuer (v${fassung}) als diese App (v${FASSUNG}). Bitte die App zuerst aktualisieren.`,
+      };
+    }
+    return { ok: true };
+  }
+
+  /** Kurze Beschreibung für die Rückfrage vor dem Einlesen. */
+  function beschreiben(daten) {
+    const a = daten?.anzahl || {};
+    const welten = Array.isArray(daten?.einstellungen?.['kirpg.worlds.v1'])
+      ? daten.einstellungen['kirpg.worlds.v1']
+      : [];
+    const namen = welten
+      .map((w) => String(w?.name || '').trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    return {
+      gemacht: daten?.gemacht || '',
+      welten: Number(a.welten) || welten.length || 0,
+      archive: Number(a.archive) || (daten?.welten || []).length || 0,
+      bilder: Number(a.bilder) || (daten?.bilder || []).length || 0,
+      namen,
+      fassung: Number(daten?.version) || 0,
+    };
+  }
+
+  /** Eine Welt samt Archiv und Bildern verwerfen – für „ersetzen". */
+  async function allesLoeschen() {
+    let welten = [];
+    try {
+      welten = typeof World.saved === 'function' ? World.saved() : [];
+    } catch {
+      welten = [];
+    }
+    for (const w of welten) {
+      try {
+        await World.forget(w.id);
+      } catch {
+        // Einzelne Welt ließ sich nicht löschen – der Rest geht weiter
+      }
+    }
+
+    try {
+      for (const eintrag of await Lore.worlds()) {
+        await Lore.drop(eintrag.worldId);
+      }
+    } catch {
+      // Ohne IndexedDB bleibt nichts zu löschen
+    }
+
+    try {
+      for (const name of await Images.keys()) {
+        await Images.remove(name);
+      }
+    } catch {
+      // Ebenso
+    }
+
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('kirpg.')) localStorage.removeItem(key);
+      }
+    } catch {
+      // Kein Speicher
+    }
+  }
+
+  /**
+   * Eine Sicherung einlesen.
+   *
+   * `modus` ist 'ersetzen' oder 'zusammenfuehren'. Beim Zusammenführen gewinnen
+   * die Daten aus der Datei – was in der Datei steht, war ein bewusster Stand.
+   * Der KI-Schlüssel des Geräts bleibt in beiden Fällen erhalten.
+   */
+  async function einlesen(daten, modus = 'zusammenfuehren', melden = () => {}) {
+    const geprueft = pruefen(daten);
+    if (!geprueft.ok) return { ok: false, grund: geprueft.grund };
+
+    // Den eigenen Schlüssel retten, bevor irgendetwas überschrieben wird
+    let eigenerSchluessel = null;
+    try {
+      eigenerSchluessel = JSON.parse(localStorage.getItem('kirpg.settings.v1') || 'null');
+    } catch {
+      eigenerSchluessel = null;
+    }
+
+    if (modus === 'ersetzen') {
+      melden('Alten Stand entfernen …');
+      await allesLoeschen();
+    }
+
+    // 1. localStorage
+    melden('Einstellungen schreiben …');
+    const einstellungen = daten.einstellungen && typeof daten.einstellungen === 'object'
+      ? daten.einstellungen
+      : {};
+
+    for (const [key, wert] of Object.entries(einstellungen)) {
+      if (!key.startsWith('kirpg.')) continue;
+      try {
+        localStorage.setItem(key, typeof wert === 'string' ? wert : JSON.stringify(wert));
+      } catch {
+        // Zu groß oder gesperrt – einzelne Einträge dürfen scheitern
+      }
+    }
+
+    // Der Schlüssel des Geräts zählt weiter, nicht der aus der Datei
+    if (eigenerSchluessel) {
+      for (const feld of AUSGENOMMEN) {
+        if (eigenerSchluessel[feld]) {
+          try {
+            const jetztSettings = JSON.parse(localStorage.getItem('kirpg.settings.v1') || '{}');
+            jetztSettings[feld] = eigenerSchluessel[feld];
+            localStorage.setItem('kirpg.settings.v1', JSON.stringify(jetztSettings));
+          } catch {
+            // Dann bleibt es eben beim Schlüssel aus der Datei
+          }
+        }
+      }
+    }
+
+    // 2. Weltarchive
+    let archive = 0;
+    for (const welt of Array.isArray(daten.welten) ? daten.welten : []) {
+      const worldId = String(welt?.worldId || '').trim();
+      if (!worldId) continue;
+      melden(`Archiv ${worldId} …`);
+      const rows = Array.isArray(welt.archiv) ? welt.archiv : [];
+      for (const row of rows) {
+        try {
+          /*
+           * Lore.put bildet den Speicherschlüssel aus entry.id – die Zeile
+           * einer Sicherung trägt ihn als "key". Ohne diese Brücke käme
+           * "Evaluating the object store's key path yielded a value that is
+           * not a valid key", und es würde nichts eingelesen.
+           */
+          const eintrag = { ...row };
+          if (!eintrag.id && eintrag.key) eintrag.id = eintrag.key;
+          if (!eintrag.id) continue;
+          await Lore.put(worldId, eintrag);
+          archive += 1;
+        } catch {
+          // Ein kaputter Eintrag darf die übrigen nicht aufhalten
+        }
+      }
+    }
+
+    // 3. Bilder
+    let bilder = 0;
+    const rows = Array.isArray(daten.bilder) ? daten.bilder : [];
+    for (let i = 0; i < rows.length; i += 1) {
+      if (i % 10 === 0) melden(`Bilder ${i + 1} von ${rows.length} …`);
+      const key = String(rows[i]?.key || '');
+      const data = rows[i]?.data;
+      if (!key || typeof data !== 'string' || !data) continue;
+      try {
+        await Images.save(key, data);
+        bilder += 1;
+      } catch {
+        // Einzelnes Bild zu groß – weiter
+      }
+    }
+
+    return {
+      ok: true,
+      archive,
+      bilder,
+    };
+  }
+
+  /** Dateiname mit Datum – damit man Sicherungen auseinanderhalten kann */
+  function dateiname() {
+    const d = new Date();
+    const zwei = (n) => String(n).padStart(2, '0');
+    return `weltenbuch-${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}.json`;
+  }
+
+  /** Auslösen: Datei über den Browser bzw. die App herunterladen */
+  function herunterladen(text, name) {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name || dateiname();
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  return {
+    erstellen, pruefen, beschreiben, einlesen, allesLoeschen,
+    herunterladen, dateiname,
+    KENNUNG, FASSUNG,
+  };
+})();
+
 /* ═══════════════════ Datenpfleger ═══════════════════ */
 
 // Hält das Archiv auf Stand und holt bei Bedarf den passenden Ausschnitt.
@@ -18667,7 +19019,85 @@ const App = (() => {
   }
 
   /** Zeigt die Fassung, die in dieser Datei steckt – zur Kontrolle am Gerät. */
-  const APP_VERSION = 'v0.3';
+  const APP_VERSION = 'v1.1';
+
+  /* ── Sicherung ── */
+
+  /**
+   * Alles in eine Datei schreiben.
+   *
+   * Der Fortschritt läuft über die Status-Zeile: Bei vielen Bildern dauert der
+   * Export spürbar, und ein Knopf, der minutenlang nichts tut, sieht kaputt aus.
+   */
+  async function sichern() {
+    setStatus('backup', 'Sichere …', 'busy');
+    try {
+      const daten = await Backup.erstellen((schritt) => setStatus('backup', schritt, 'busy'));
+      const text = JSON.stringify(daten);
+      Backup.herunterladen(text, Backup.dateiname());
+
+      const kb = Math.round(text.length / 1024);
+      setStatus(
+        'backup',
+        `✓ Gesichert: ${daten.anzahl.welten} Welten, ${daten.anzahl.archive} Archive, `
+          + `${daten.anzahl.bilder} Bilder (${kb} KB)`,
+        'ok',
+      );
+    } catch (error) {
+      setStatus('backup', `✗ ${reasonOf(error)}`, 'err');
+    }
+  }
+
+  /** Die gewählte Sicherungsdatei lesen und – nach Rückfrage – einlesen. */
+  async function einlesen(datei) {
+    if (!datei) return;
+    setStatus('backup', 'Lese Datei …', 'busy');
+
+    let daten;
+    try {
+      daten = JSON.parse(await datei.text());
+    } catch {
+      setStatus('backup', '✗ Die Datei ist kein lesbares JSON.', 'err');
+      return;
+    }
+
+    const geprueft = Backup.pruefen(daten);
+    if (!geprueft.ok) {
+      setStatus('backup', `✗ ${geprueft.grund}`, 'err');
+      return;
+    }
+
+    const b = Backup.beschreiben(daten);
+    const liste = b.namen.length ? `\n\nEnthalten: ${b.namen.join(', ')}` : '';
+    const frage =
+      `Sicherung vom ${b.gemacht ? b.gemacht.slice(0, 10) : 'unbekannten Datum'}\n`
+      + `${b.welten} Welten, ${b.archive} Archive, ${b.bilder} Bilder${liste}\n\n`
+      + 'OK = vorhandene Welten behalten und ergänzen.\n'
+      + 'Abbrechen = nichts ändern.';
+
+    if (!window.confirm(frage)) {
+      setStatus('backup', 'Abgebrochen – nichts geändert.', '');
+      return;
+    }
+
+    try {
+      const ergebnis = await Backup.einlesen(daten, 'zusammenfuehren', (schritt) =>
+        setStatus('backup', schritt, 'busy'));
+      if (!ergebnis.ok) {
+        setStatus('backup', `✗ ${ergebnis.grund}`, 'err');
+        return;
+      }
+      setStatus(
+        'backup',
+        `✓ Eingelesen: ${ergebnis.archive} Archive, ${ergebnis.bilder} Bilder. `
+          + 'KI-Schlüssel bitte einmal prüfen.',
+        'ok',
+      );
+      fillLoad();
+    } catch (error) {
+      setStatus('backup', `✗ ${reasonOf(error)}`, 'err');
+    }
+  }
 
   async function runTest(kind) {
     const test = kind === 'text' ? Ai.testText : Ai.testImage;
@@ -20982,6 +21412,10 @@ const App = (() => {
       case 'update':
         if (value === 'refresh') refreshApp();
         break;
+      case 'backup':
+        if (value === 'save') sichern();
+        else if (value === 'load') document.getElementById('backup-file')?.click();
+        break;
       case 'roll':
         if (value === 'char-name') rollCharName();
         else rollName();
@@ -21210,6 +21644,19 @@ const App = (() => {
 
       const complexity = worldForm.elements.namedItem('world.complexity');
       complexity?.addEventListener('input', () => updateComplexityOut());
+    }
+
+    // Die Sicherungsdatei kommt über ein verstecktes Dateifeld herein. Der
+    // Zuhörer hängt am Feld, nicht am Knopf: So funktioniert es auch, wenn
+    // dieselbe Datei zweimal hintereinander gewählt wird.
+    const backupFile = document.getElementById('backup-file');
+    if (backupFile) {
+      backupFile.addEventListener('change', async () => {
+        const datei = backupFile.files?.[0];
+        // Zurücksetzen, sonst feuert ein zweiter Griff zur selben Datei nicht
+        backupFile.value = '';
+        await einlesen(datei);
+      });
     }
 
     const charForm = document.getElementById('form-character');

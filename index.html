@@ -85,7 +85,7 @@
         </button>
       </nav>
 
-      <footer class="version">v1.0 · alle Daten bleiben lokal</footer>
+      <footer class="version">v1.2 · alle Daten bleiben lokal</footer>
     </section>
 
     <!-- ───────── Welt generieren ───────── -->
@@ -987,6 +987,29 @@
             </div>
             <div class="preview__bar"><span style="width:72%"></span></div>
           </div>
+        </details>
+
+        <details class="card fold" id="fold-backup" open>
+          <summary class="fold__summary">Sicherung</summary>
+          <p class="card__note">
+            Welten, Figuren, Charaktere, Bilder und Einstellungen als eine Datei. Das ist die
+            Versicherung gegen Totalverlust: Ein deinstalliertes Update oder ein geleerter
+            Browserspeicher nimmt sonst alles mit.
+          </p>
+          <p class="card__note">
+            Der <strong>KI-Schlüssel ist nicht enthalten</strong> – eine Sicherungsdatei kann
+            weitergegeben werden. Nach dem Einlesen trägst du ihn einmal neu ein.
+          </p>
+          <div class="form__actions">
+            <button class="btn btn--primary" type="button" data-action="backup:save">
+              Sichern
+            </button>
+            <button class="btn btn--ghost" type="button" data-action="backup:load">
+              Einlesen
+            </button>
+            <input type="file" id="backup-file" accept="application/json,.json" hidden>
+          </div>
+          <span class="status" id="status-backup"></span>
         </details>
 
         <details class="card fold" id="fold-app" open>
