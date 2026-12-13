@@ -7,7 +7,7 @@
 // Wichtig: Anfragen an KI-Anbieter (andere Herkunft) werden NIE angefasst.
 // Sie gehen unverändert ins Netz.
 
-const CACHE = 'weltenbuch-v16';
+const CACHE = 'weltenbuch-v17';
 
 // Was beim Installieren in den Speicher wandert.
 const SHELL = [
