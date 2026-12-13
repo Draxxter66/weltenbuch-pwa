@@ -92,21 +92,27 @@ jobs:
         run: |
           set -e
           APK=app/android/app/build/outputs/apk/release/app-release.apk
-          # Das Zertifikat steckt in META-INF/*.RSA. Sein SHA-256 ist der Wert,
-          # an dem Android die Update-Fähigkeit festmacht.
+          # Nicht META-INF/CERT.RSA hashen: Diese Datei enthält die Signatur
+          # über die Datei-Digests und ändert sich mit jedem anderen Inhalt.
+          # Android vergleicht das ZERTIFIKAT darin – also den öffentlichen
+          # Schlüssel. dev/zertifikat.js holt ihn aus der PKCS#7-Struktur.
           mkdir -p dev/_apk
-          cd dev/_apk
-          unzip -o -q "../../$APK" 'META-INF/*'
-          ZERT=$(ls META-INF/*.RSA | head -1)
+          HASH=$(node dev/zertifikat.js --nur-hash "$APK")
           {
-            echo "apk-zertifikat-sha256=$(sha256sum "$ZERT" | cut -d' ' -f1)"
-            echo "zertifikat=$ZERT"
-            echo "fassung=$(sed -n 's/.*class=\"version\">\(v[0-9.]*\).*/\1/p' ../../index.html | head -1)"
-          } > signatur.txt
-          cat signatur.txt
-          if [ -f ../../app/keystore/fingerabdruck.txt ]; then
-            echo "--- Sollwert aus dem Repo ---"
-            cat ../../app/keystore/fingerabdruck.txt
+            echo "zertifikat-sha256=$HASH"
+            echo "zertifikat=META-INF/CERT.RSA (X.509 daraus)"
+            echo "fassung=$(sed -n 's/.*class="version">\(v[0-9.]*\).*/\1/p' index.html | head -1)"
+          } > dev/_apk/signatur.txt
+          cat dev/_apk/signatur.txt
+
+          # Harte Sperre: Weicht der Wert vom Sollwert ab, ist der Bau unbrauchbar.
+          if [ -f app/keystore/fingerabdruck.txt ]; then
+            SOLL=$(sed -n 's/^zertifikat-sha256=//p' app/keystore/fingerabdruck.txt | head -1)
+            echo "--- Sollwert aus dem Repo: $SOLL"
+            if [ -n "$SOLL" ] && [ "$SOLL" != "$HASH" ]; then
+              echo "::error::Der Signaturschlüssel weicht vom Sollwert ab. Diese APK lässt sich nicht drüberinstallieren."
+              exit 1
+            fi
           fi
 
       - name: Signatur bereitstellen

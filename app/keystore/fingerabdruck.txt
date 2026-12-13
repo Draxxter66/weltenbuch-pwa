@@ -2,4 +2,4 @@
 # Ändert sich diese Zeile, signiert die App anders — Android verweigert dann
 # das Drüberinstallieren und der Spielstand der APK ist verloren.
 jks-sha256=31afdd6fb819dcd880b60f320d36d5b558a878ff37bfdd0f5ae3e56b0264dc74
-zertifikat-sha256=e8ec76c5f913df5621e0781eb3076770db7f174b098f27964c445b2680445eeb
+zertifikat-sha256=6ecc89d969dc03174ad1b3e3a60741a501b8a37cd16aa5555619f294cb3fffa0
