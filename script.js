@@ -18005,12 +18005,27 @@ const Play = (() => {
     return true;
   }
 
-  /** Ein Zug: erzählen, buchen, anzeigen */
+  /**
+   * Ein Zug: erzählen, buchen, anzeigen.
+   *
+   * Die Freigabe der Eingabe steht hier und nicht im Rumpf: Jeder Pfad –
+   * auch ein unerwarteter Fehler – gibt sie wieder frei. Vorher blieb die
+   * Eingabe nach einem Zug gesperrt, wenn das Sichern oder die Todesprüfung
+   * scheiterte; erst ein Wechsel ins Hauptmenü löste die Sperre.
+   */
   async function takeTurn(input) {
     if (busy || !world || !player) return;
-
-    sayInput(input);
     setBusy(true);
+    try {
+      await turnBody(input);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Der Rumpf eines Zuges – ohne die Freigabe, die der Wächter gibt. */
+  async function turnBody(input) {
+    sayInput(input);
 
     const handle = openTurn('narrator', 'Spielleitung');
     const thinking = document.createElement('span');
@@ -18093,8 +18108,7 @@ const Play = (() => {
         dropTurn(handle);
         say(`Die Spielleitung stockt (${error.message}). Versuch es noch einmal.`, 'system');
       }
-      setBusy(false);
-      // Kein Fokus auf die Eingabe: erst lesen, dann tippen.
+      // Die Freigabe gibt der Wächter in takeTurn – auch auf diesem Weg.
       return;
     }
 
@@ -18180,14 +18194,26 @@ const Play = (() => {
 
     // Autosave: Nach dem Zug liegt alles in der Welt – auch der Chat.
     // Ein hartes Beenden kostet dadurch höchstens den nächsten Zug.
-    saveStand();
+    //
+    // Beide Schritte stehen VOR der Freigabe und dürfen sie nicht verhindern:
+    // Ein voller Speicher oder eine hängende Todesprüfung ließ die Eingabe
+    // bisher gesperrt zurück, bis der Spieler ins Hauptmenü wechselte.
+    try {
+      saveStand();
+    } catch (error) {
+      console.warn('Spielstand nicht gesichert:', error?.message || error);
+    }
 
     // Am Ende des Zuges kann die Figur gestorben sein – durch einen Zustand,
     // einen Hunger, einen Hieb aus der Erzählung. Geprüft wird VOR der
     // Freigabe der Eingabe, damit kein zweiter Zug auf eine tote Figur läuft.
-    await checkFall();
+    try {
+      await checkFall();
+    } catch (error) {
+      console.warn('Todesprüfung übersprungen:', error?.message || error);
+    }
 
-    setBusy(false);
+    // Die Freigabe gibt der Wächter in takeTurn.
     // Kein Fokus auf die Eingabe: Der neue Text soll erst gelesen werden,
     // bevor die Tastatur hochkommt. Getippt wird auf eigenen Wunsch.
 
