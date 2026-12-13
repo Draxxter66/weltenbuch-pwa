@@ -23,6 +23,10 @@ const Settings = (() => {
       // kostet nichts. Ohne Wert gilt der Anbieter-Standard, der große
       // Welten mitten im JSON abschneidet.
       maxTokens: 20000,
+      // Länge eines Absatzes der Spielleitung – Stufe 1 bis 6, siehe Erzaehl.
+      // 3 ist „normal": acht bis sechzehn Sätze, also rund das Vierfache des
+      // früheren festen Maßes von zwei bis fünf Sätzen.
+      length: 3,
       topP: 1,
       extraHeaders: '',
     },
@@ -174,6 +178,87 @@ const Settings = (() => {
   }
 
   return { DEFAULTS, load, save, clear, clone, normalizeUrl, keyFor, cleanKey };
+})();
+
+/* ═══════════════════ Länge der Absätze ═══════════════════ */
+
+/**
+ * Wie lang ein Absatz der Spielleitung wird. Eine Stufe, zwei Wirkungen:
+ * die Satzspanne im Auftrag und der Token-Deckel des Aufrufs. Beides muss
+ * zusammenpassen – sonst schneidet der Deckel ab, was der Auftrag verlangt.
+ *
+ * Die Spannen sind absichtlich weit: Ein Zug von 2 Sätzen und einer von 50
+ * sind zwei verschiedene Erzählformen, nicht dieselbe mit anderem Tempo.
+ */
+const Erzaehl = (() => {
+  const STUFEN = [
+    { label: 'knapp', saetze: [2, 4], auftakt: [3, 5], tokens: 500 },
+    { label: 'kurz', saetze: [4, 8], auftakt: [5, 8], tokens: 900 },
+    { label: 'normal', saetze: [8, 16], auftakt: [6, 12], tokens: 1800 },
+    { label: 'breit', saetze: [14, 24], auftakt: [10, 18], tokens: 2600 },
+    { label: 'weit', saetze: [20, 36], auftakt: [14, 26], tokens: 3800 },
+    { label: 'episch', saetze: [28, 50], auftakt: [20, 36], tokens: 5000 },
+  ];
+
+  const STANDARD = 3;
+
+  /** Stufe aus den Einstellungen – ohne `App` (Prüflauf) die Vorgabe */
+  function stufe() {
+    let raw = STANDARD;
+    try {
+      raw = Number(App.settings?.().text?.length);
+    } catch (error) {
+      raw = STANDARD;
+    }
+    if (!Number.isFinite(raw)) return STANDARD;
+    return Math.min(STUFEN.length, Math.max(1, Math.round(raw)));
+  }
+
+  /** „acht bis sechzehn" – Zahlwörter, damit die KI es als Maß liest */
+  const WORT = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben',
+    'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn',
+    'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn', 'zwanzig', 'einundzwanzig',
+    'zweiundzwanzig', 'dreiundzwanzig', 'vierundzwanzig', 'fünfundzwanzig',
+    'sechsundzwanzig', 'siebenundzwanzig', 'achtundzwanzig', 'neunundzwanzig',
+    'dreißig', 'einunddreißig', 'zweiunddreißig', 'dreiunddreißig',
+    'vierunddreißig', 'fünfunddreißig', 'sechsunddreißig', 'siebenunddreißig',
+    'achtunddreißig', 'neununddreißig', 'vierzig', 'einundvierzig',
+    'zweiundvierzig', 'dreiundvierzig', 'vierundvierzig', 'fünfundvierzig',
+    'sechsundvierzig', 'siebenundvierzig', 'achtundvierzig', 'neunundvierzig',
+    'fünfzig'];
+
+  function wort(n) {
+    return WORT[n] || String(n);
+  }
+
+  /**
+   * Die Spanne als Text: „acht bis sechzehn Sätze".
+   * Nach „mit" verlangt das Deutsche den Dativ – dafür `dativ` setzen.
+   */
+  function spanne(bereich, dativ) {
+    const [from, to] = bereich;
+    const wort_ = dativ ? 'Sätzen' : 'Sätze';
+    return from === to ? `${wort(from)} ${wort_}` : `${wort(from)} bis ${wort(to)} ${wort_}`;
+  }
+
+  function saetze(level, dativ) {
+    return spanne(STUFEN[(level || stufe()) - 1].saetze, dativ);
+  }
+
+  function auftakt(level) {
+    return spanne(STUFEN[(level || stufe()) - 1].auftakt);
+  }
+
+  /** Token-Deckel für einen Zug – mit Luft für den Anlauf des Modells */
+  function tokens(level) {
+    return STUFEN[(level || stufe()) - 1].tokens;
+  }
+
+  function label(level) {
+    return STUFEN[(level || stufe()) - 1].label;
+  }
+
+  return { STUFEN, STANDARD, stufe, saetze, auftakt, tokens, label, spanne };
 })();
 
 /* ═══════════════════ Endpunkt-Profile ═══════════════════ */
@@ -6379,8 +6464,9 @@ const World = (() => {
   }
 
   /**
-   * Eigene Zustände einer Welt säubern. Die Grenze liegt bei sechs: Wer
-   * zwanzig erfindet, erfindet eine Tabelle und keine Welt.
+   * Eigene Zustände einer Welt säubern. Die Grenze liegt bei zwei: Die
+   * Grundliste deckt das Alltägliche ab, und wer zwanzig erfindet, erfindet
+   * eine Tabelle und keine Welt.
    */
   function normalizeStates(raw) {
     const out = [];
@@ -6397,7 +6483,7 @@ const World = (() => {
         kind: STATE_KINDS.includes(text(entry?.kind)) ? text(entry.kind) : 'leiden',
         note: text(entry?.note).slice(0, 160),
       });
-      if (out.length >= 6) break;
+      if (out.length >= 2) break;
     }
     return out;
   }
@@ -7666,6 +7752,11 @@ const World = (() => {
       namesStaged: data.namesStaged === true,
       name: text(data.name) || text(input.name) || 'Unbenannte Welt',
       tagline: text(data.tagline),
+      // Rückgrat der Welt: der erste Eindruck und der eigentliche Streitpunkt.
+      // Beide gehen ungekürzt an die Erzählung – ohne sie muss sie raten,
+      // worum es hier geht, und erfindet dann Atmosphäre statt Handlung.
+      hook: text(data.hook),
+      conflict: text(data.conflict),
       description: withCurrencySentence(text(data.description), data.currency),
       artStyle: text(data.artStyle),
       genre: text(data.genre) || text(input.genre),
@@ -8238,7 +8329,9 @@ const World = (() => {
       '{',
       '  "name": "Name der Welt",',
       '  "tagline": "ein Satz, der die Welt auf den Punkt bringt",',
-      '  "description": "3 bis 5 Sätze Überblick über Welt, Geschichte und Konflikt",',
+      '  "description": "2 bis 3 Sätze Vorgeschichte: wie es hierzu kam",',
+      '  "hook": "ein bis zwei Sätze: was ein Fremder am Tor als Erstes hört und sieht",',
+      '  "conflict": "zwei bis drei Sätze: wer hier was will und wer ihm im Weg steht – der Kern der Welt",',
       '  "artStyle": "Bildstil in wenigen Stichworten für spätere Illustrationen",',
       '  "attributes": [{"key": "strength", "label": "Stärke"}],',
       '  "resources": [{"key": "health", "label": "Lebensenergie"}],',
@@ -8251,7 +8344,7 @@ const World = (() => {
       '  "places": [{"name": "...", "kind": "Siedlung | Bauwerk | Gelände | ...", "region": "Name der Region", "cell": {"x": 0, "y": 0}, "description": "..."}],',
       '  "landmarks": [{"name": "...", "kind": "Bauwerk | Ruine | Gelände | Denkmal | Schauplatz | ...", "region": "Name der Region", "place": "Name des nächstgelegenen Ortes", "cell": {"x": 0, "y": 0}, "description": "...", "known": true}],',
       '  "atlas": {"seed": 0, "params": {"continents": 0.55, "mountains": 0.55, "rivers": 0.5, "seaLevel": 0.42, "warmBias": 0, "moistureBias": 0}, "biomes": ["wald", "wiese"], "custom": [{"id": "kristallfeld", "near": "fels", "name": "Kristallfeld", "color": "#7fd8e8", "weather": "splitterndes Knirschen, Licht wie unter Wasser", "mark": "rock", "share": 1, "demand": {"axis": "boden", "rank": 1, "reason": "scharfkantige Kristalle"}}], "anomalies": [{"x": 0, "y": 0, "radius": 2, "biome": "magiebrache", "reason": "warum dieser Ort anders ist"}], "pass": {"meer": {"axis": "wasser", "rank": 2, "reason": "offene See"}}}',
-      '  "persons": [{"label": "provisorische Bezeichnung, z. B. Die Wache", "role": "Funktion, Rang oder Beruf", "concept": "wer die Figur ist – 1 bis 2 Sätze", "purse": 12, "factions": ["Zunft der Schmiede"], "goals": ["Ziel", "Ziel"], "goalsPublic": false, "place": "Name des Ortes", "x": 0, "y": 0, "attributes": {"strength": 10, "agility": 10, "intelligence": 10, "charisma": 10, "constitution": 10}, "resources": {"health": 50, "stamina": 40}}],',
+      '  "persons": [{"label": "provisorische Bezeichnung, z. B. Die Wache", "role": "Funktion, Rang oder Beruf", "concept": "wer die Figur ist – 1 bis 2 Sätze", "purse": 12, "factions": ["Zunft der Schmiede"], "goals": ["Ziel", "Ziel"], "goalsPublic": false, "place": "Name des Ortes", "x": 0, "y": 0}],',
       '  "quests": [{"title": "...", "giver": "Bezeichnung der Person (label)", "place": "Name des Ortes", "x": 0, "y": 0, "description": "..."}],',
       '  "startingPlace": "Name des Ortes, an dem das Spiel beginnt"',
       '}',
@@ -8271,11 +8364,11 @@ const World = (() => {
       '- Beispiele: Eine Wüstenwelt hat moistureBias nahe -0.6, rivers 0 und "biomes" ohne Wasserläufe. Ein Meerplanet hat seaLevel um 0.9 und nur Inselbiome. Eine Eiswelt hat warmBias -0.7. Eine Dschungelwelt moistureBias +0.5, warmBias +0.3. Eine wüste Fantasywelt hat wenig Land und viele Berge.',
       `- "biomes" ist die Liste der Landbiome, die es in dieser Welt überhaupt gibt. Erlaubt sind genau: ${Atlas.TERRAIN_IDS.join(', ')}. Nenne nur, was zu deiner Welt passt; fehlt ein Biom, kommt es nirgends vor. Leer lassen heißt: alle.`,
       '- Die Übergänge zwischen Biomen ergeben sich aus Temperatur, Feuchte und Höhe. Du kannst sie nicht frei setzen – deshalb beschreibe in den Regionen, was dort wächst, statt dem Raster zu widersprechen.',
-      '- "anomalies" sind Ausnahmen, die die Rechnung übersteuern: ein von böser Magie verseuchtes Tal, eine Quelle ewigen Eises, ein Wald, der nicht altert. Setze höchstens drei. Jede nennt "x"/"y" (Rasterzelle), "radius" (1 bis 12), ein "biome" von oben oder eine eigene Id und "reason" – einen Satz, warum dieser Ort anders ist. Ohne Begründung gilt die Ausnahme nicht. Setze sie nur, wenn Genre oder Beschreibung sie tragen, sonst lass die Liste leer.',
+      '- "anomalies" sind Ausnahmen, die die Rechnung übersteuern: ein von böser Magie verseuchtes Tal, eine Quelle ewigen Eises, ein Wald, der nicht altert. Setze höchstens eine, und nur wenn Beschreibung oder Genre sie ausdrücklich tragen. Jede nennt "x"/"y" (Rasterzelle), "radius" (1 bis 12), ein "biome" von oben oder eine eigene Id und "reason" – einen Satz, warum dieser Ort anders ist. Ohne Begründung gilt die Ausnahme nicht. Sonst lass die Liste leer: Eine Welt braucht keine Wunder, um interessant zu sein.',
       '',
-      'Eigene Biome ("custom") – hier erfindest du Landschaften, die es in der Vorgabe nicht gibt:',
+      'Eigene Biome ("custom") – nur wenn diese Welt eine Landschaft braucht, die es in der Vorgabe nicht gibt:',
       `- Ein eigenes Biom lehnt sich immer an ein vorhandenes an: "near" nennt den Anker aus ${Atlas.TERRAIN_IDS.join(', ')}. Überall, wo dieser Anker stünde, kann dein Biom erscheinen. So bleiben die Übergänge echt – ein Kristallfeld grenzt an das, woran Fels grenzt, und nie an eine Eiswüste.`,
-      '- Nenne höchstens zehn eigene Biome. Jedes braucht: "id" (nur Kleinbuchstaben, z. B. kristallfeld), "near" (der Anker), "name" (der Name, den die Karte zeigt), "color" (#rrggbb), "weather" (eine knappe Wetterangabe) und "mark" – eine der Formen: tree, peak, reed, sand, dune, grass, ice, rock.',
+      '- Nenne höchstens zwei eigene Biome, und nur wenn die Welt ohne sie nicht zu erzählen ist. Im Zweifel keine: Die vorhandenen Landschaften reichen für fast jede Geschichte. Jedes eigene Biom braucht: "id" (nur Kleinbuchstaben, z. B. kristallfeld), "near" (der Anker), "name" (der Name, den die Karte zeigt), "color" (#rrggbb), "weather" (eine knappe Wetterangabe) und "mark" – eine der Formen: tree, peak, reed, sand, dune, grass, ice, rock.',
       '- "share" (0 bis 1) sagt, wie oft dein Biom den Anker verdrängt. 1 heißt überall, 0.3 heißt verstreut. Unter etwa 0.25 zerfällt es in Einzelfelder.',
       '- "d" ist optional eine eigene Zeichenform als SVG-Pfad (etwa "M12 2 L20 14 L12 22 L4 14 Z"). Nur Buchstaben MmLlHhVvCcSsQqTtAaZz, Ziffern, Punkt, Komma, Minus. Ohne gültigen Pfad nimmt die Karte die Form des Ankers.',
       '- "demand" sagt, was ein Feld dieses Bioms zum Betreten verlangt. Das ist die Stelle, an der eine Landschaft unwegsam wird, ohne dass sie eine Wand ist: ein Kristallfeld verlangt "boden" Rang 1 (schweben oder fliegen), ein Säuremeer "wasser" Rang 2. Achsen: wasser (Wasser in der Waagerechten), tiefe (unter Wasser), hoehe (nach oben), boden (knapp über dem Grund). Ohne "demand" ist das Feld normal begehbar.',
@@ -8291,12 +8384,15 @@ const World = (() => {
       '- Jede Person hat einen Beutel: "purse" ist das Bargeld, das sie bei sich trägt, in der Währung dieser Welt. Setze es nach Stand und Rolle – ein Tagelöhner führt wenige Münzen, ein Kaufmann deutlich mehr, ein Bettler nichts. Miss es an den Preisen, die du für diese Welt festgelegt hast: Wer ein Hemd für 12 verkauft, trägt selten 300 bei sich. Fehlt der Beutel, gilt 0 – dann kann die Figur nichts kaufen und nichts ausgeben.',
       '- "factions" verbindet Figuren mit Gruppen. Erfinde 3 bis 6 Gruppen, die zueinander stehen: eine Zunft, eine Wache, ein Glaube, eine Sippe, ein Bund. Ihre "stands" sind das Verhältnis zueinander (Zahlen -5 bis +5, mit einem "note" als Grund) – daraus entsteht der erste Eindruck zwischen Fremden, noch bevor ein Wort fällt.',
       '- Nicht jede Figur gehört zu einer Gruppe. Wer zu keiner gehört, steht außerhalb der Ordnung – auch das sagt etwas über sie.',
-      '- "states" sind Zustände, die nur deine Welt kennt – Krankheiten, Flüche, Segnungen, Rausch. Höchstens sechs, lieber zwei oder drei, die es sonst nirgends gibt. "kind" ist "leiden", wenn der Zustand schadet, "gabe", wenn er hilft. "note" sagt in einem Satz, was er mit einem Menschen macht. Erfinde nur, was diese Welt braucht: ein Kristallfeld kennt ein Kristallfieber, ein Hafenviertel den Salzausschlag. Was jede Welt kennt – vergiftet, krank, fiebrig, betäubt, blind, berauscht, verängstigt, wütend, gesegnet, gestärkt – brauchst du nicht zu nennen; diese Liste gilt immer.',
+      '- "states" sind Zustände, die nur deine Welt kennt – Krankheiten, Flüche, Segnungen, Rausch. Höchstens zwei. Ein Zustand muss ohne Erklärung verständlich sein: "Wundfieber" ja, "Splitternde Stille" nein. "kind" ist "leiden", wenn der Zustand schadet, "gabe", wenn er hilft. "note" sagt in einem Satz, was er mit einem Menschen macht. Was jede Welt kennt – vergiftet, krank, fiebrig, betäubt, blind, berauscht, verängstigt, wütend, gesegnet, gestärkt – brauchst du nicht zu nennen; diese Liste gilt immer. Braucht deine Welt keine eigenen, gib eine leere Liste zurück.',
       '- "landmarks" sind besondere Orte, die keine Siedlung sind: Ruinen, Heiligtümer, Höhlen, Denkmäler, Schauplätze alter Schlachten, heilige Haine, Wracks, Portale, Sperrzonen. Erfinde sie passend zum Genre – ein Küstendorf kennt andere Wahrzeichen als eine Raumstation oder ein Hafenviertel. Nenne 1 bis 4 Stück, je nach Umfang der Welt.',
       '- Jedes Wahrzeichen hat für die Welt eine echte Bedeutung: es erklärt Geschichte, Gefahr, Glauben oder Handel der Region. Kein beliebiges Beiwerk.',
       '- "known" sagt, ob die Verortung allgemein bekannt ist. Fern der Heimat muss sie es sein. Nur im Umkreis des Startpunkts darf "known" false sein – dort kennt der Spielcharakter seine Gegend ohnehin.',
       '- Wahrzeichen liegen in ihrer Region auf dem Land, nicht in Siedlungen und nicht im Wasser.',
       '- Nur Relevantes: jede Person und jeder Ort muss für die Welt oder für den Spielbeginn eine Rolle spielen. Kein Beiwerk wie ein namenloser Bettler am anderen Ende der Welt, keine beliebigen Orte ohne Bedeutung.',
+      '- "hook" und "conflict" sind das Rückgrat. Ohne sie ist die Welt eine Kulisse. Der "hook" nennt den ersten Eindruck, der "conflict" sagt, worum es eigentlich geht: Wer will etwas, wer hält dagegen? Beides muss aus der Beschreibung des Nutzers folgen oder zu ihr passen, nicht aus einer anderen Geschichte stammen.',
+      '- Alles muss sich erklären lassen: Jede Figur, jeder Ort, jedes Wahrzeichen muss ein Einheimischer in einem Satz so erklären können, dass es Sinn ergibt. Was nur nach Rätsel klingt, aber nichts bedeutet, gehört nicht in die Welt. Merkwürdig ist kein Wert an sich.',
+      '- Das Gewöhnliche trägt die Welt: Die meisten Leute haben einen alltäglichen Beruf und eine alltägliche Sorge – sie backen Brot, hüten Vieh, reparieren Dächer, streiten mit dem Nachbarn. Höchstens ein Drittel der Figuren und Orte trägt eine Besonderheit. Eine Welt, in der jeder ein Geheimnis hat, hat keines.',
       '- "startingPlace" muss ein Ort aus der Ortsliste sein. Der Startort ist immer vorhanden, auch wenn er sonst unbedeutend wäre.',
       `- Umgebung des Startpunkts: mindestens ${n.near} der Orte und mindestens ${Math.min(n.persons, n.near)} der Personen liegen am Startort oder in seiner Nähe. Diese Orte sind dem Spielcharakter namentlich bekannt und werden ausführlicher beschrieben (3 bis 5 Sätze). Je weiter ein Ort vom Startpunkt entfernt liegt, desto kürzer die Beschreibung.`,
       '- Aufgaben entstehen normalerweise erst im Spiel, etwa durch Gespräche. Liefere deshalb fast immer "quests": []. Nur wenn die Beschreibung des Nutzers ausdrücklich eine Aufgabe oder einen Auftrag nennt, übernimm genau diese als Aufgabe.',
@@ -8311,13 +8407,54 @@ const World = (() => {
         (peoplesHint(input.genre) || 'Mensch und weitere passende Völker') +
         '. Hat die Welt nur Menschen, gib eine leere Liste zurück. Erfinde keine Völker, die zur Stimmung nicht passen.',
       '- Lebt ein Volk deutlich länger oder kürzer als Menschen, nenne in "lifespan" die typische Lebensspanne in Jahren (bei Menschen etwa 80). Daran erkennt später jede Altersangabe, ob 92 Jahre jung oder alt bedeuten.',
-      '- Jede Person hat "attributes" mit Werten von 0 bis 100 je Eigenschaft und "resources" als Zahl. Sterbliche liegen zwischen 1 und 20, der Durchschnitt bei 11; nur Figuren, die ausdrücklich über Menschenmaß hinausgehen, liegen darüber. Leite die Werte aus Konzept und Rolle ab: ein Söldner ist stärker als ein Gelehrter, eine Priesterin hat mehr Charisma. Besonders fähige Figuren erreichen 14 bis 18.',
-      '- Jede Person hat außerdem "skills" mit Werten von 0 bis 100 je Fertigkeit dieser Welt. Sterbliche liegen zwischen 0 und 20, ein Meister seines Fachs bei 13 bis 20. Nur was zur Rolle passt, bekommt Werte über 0.',
+      '- Leite die Werte NICHT hier ab: Nenne keinerlei "attributes", "resources" oder "skills". Was eine Figur kann, wird beim ersten Kontakt im Spiel ausgearbeitet – dann mit voller Aufmerksamkeit für diese eine Figur, statt verteilt über zwanzig. Trage nur ein, was du auf einen Blick sagen kannst: "label", "role", "concept" (ein bis zwei Sätze), "place", "purse", "goalsPublic".',
+      '- "concept" ist das Wichtigste an einer Person: woran sie zu erkennen ist und was sie gerade umtreibt. Ein Satz genügt. Er muss aus sich heraus verständlich sein, ohne dass man die Welt schon kennt.',
       '- Die Traglast ergibt sich aus der Stärke und wird nicht eigens genannt.',
       '- Beschreibungen sind konkret und lebendig, keine Floskeln. Fern liegende Orte 1 bis 2 Sätze, Orte am Startpunkt 3 bis 5 Sätze.',
+      '- "hook" und "conflict" sind Pflicht. Fehlt eines von beiden, ist die Antwort unbrauchbar: Sie sind das Einzige, was die Erzählung später sicher über diese Welt weiß.',
       '- Alles auf Deutsch.',
     );
     return lines.join('\n');
+  }
+
+  /**
+   * Zweiter, billiger Durchgang: prüft die erzeugte Welt gegen ihr eigenes
+   * Rückgrat. Ein Modell verliert bei zwanzig Personen und Orten den Faden und
+   * erfindet zum Schluss Einträge, die nur nach Rätsel klingen. Diese werden
+   * hier benannt und dann neu erzeugt – nicht stillschweigend geglättet.
+   */
+  function briefClean(world) {
+    const names = [
+      ...(world.persons || []).map((p) => `Person: ${p.label || p.concept || '–'} (${p.role || '–'}) – ${p.concept || ''}`),
+      ...(world.places || []).map((p) => `Ort: ${p.name} – ${Lore.shorten(p.description || '', 160)}`),
+      ...(world.landmarks || []).map((l) => `Wahrzeichen: ${l.name} – ${Lore.shorten(l.description || '', 160)}`),
+    ];
+    return [
+      'Du prüfst eine erfundene Welt auf Stimmigkeit. Antworte ausschließlich mit JSON, ohne Code-Zäune.',
+      '',
+      `Welt: ${world.name}`,
+      world.hook ? `So empfängt sie den Reisenden: ${world.hook}` : '',
+      world.conflict ? `Worum es geht: ${world.conflict}` : '',
+      '',
+      'Ihre Einträge:',
+      ...names.map((line) => `- ${line}`),
+      '',
+      'Deine Aufgabe: Nenne die Einträge, die nicht zu diesem Rückgrat passen.',
+      'Ein Eintrag passt nicht, wenn er',
+      '- einer anderen Geschichte entstammt und hier nichts zu suchen hat,',
+      '- nur nach Rätsel oder Geheimnis klingt, aber nichts bedeutet und zu nichts führt (z. B. „der Schülersprecher zählt die Türen und ihre Zahl hat sich geändert"),',
+      '- ohne Erklärung seltsam ist: Was ein Einheimischer nicht in einem Satz sinnvoll erklären könnte, gehört nicht dazu,',
+      '- oder das Gewöhnliche verdrängt: Wenn fast alle Figuren und Orte eine Besonderheit tragen, benenne die entbehrlichsten.',
+      '',
+      'Antworte so:',
+      '{',
+      '  "remove": ["die Bezeichnung genau wie oben, z. B. Person: Schülersprecher (Amt) – zählt die Türen im Flur"],',
+      '  "reason": "ein Satz, was an diesen Einträgen nicht stimmt",',
+      '}',
+      '"remove" enthält höchstens drei Einträge, und nur solche, bei denen du sicher bist. Passt alles, gib eine leere Liste zurück. Erfinde keinen neuen Eintrag und schlage keine Umformulierung vor.',
+    ]
+      .filter((line, i) => line !== '' || i > 0)
+      .join('\n');
   }
 
   /* ── Speicher ── */
@@ -8368,6 +8505,9 @@ const World = (() => {
     // Ohne diese Suche blieben sie als Rest im Speicher liegen.
     for (const key of await Images.keys()) {
       if (key.startsWith(`scene:${tag}:`)) keys.add(key);
+      // Figurenbilder: ein Schlüssel je Person. Sie stehen in keinem Feld der
+      // Welt, sind also nur über ihr Präfix zu finden.
+      if (key.startsWith(`face:${tag}:`)) keys.add(key);
     }
 
     // Archiv und Bilder dürfen scheitern, ohne das Löschen zu verhindern –
@@ -9716,7 +9856,7 @@ const World = (() => {
     BASE_ATTRIBUTES, BASE_RESOURCES, SURVIVAL_RESOURCES, SURVIVAL_KEYS,
     normalizeSurvival,
     STAT_MIN, STAT_MAX, SKILL_MIN, SKILL_MAX,
-    scale, scaleLabel, terrainColor, normalize, brief, saved, save, forget, rng,
+    scale, scaleLabel, terrainColor, normalize, brief, briefClean, saved, save, forget, rng,
     setPlayerAt,
     CELL, cellOf, normalizeAtlas,
     personName, personTitle, nameKnown, personSecretName, ageLabel, appearsLabel, ageWithLooks, isDetailed, detailBrief, personDetail, applyDetail,
@@ -11130,7 +11270,7 @@ const Character = (() => {
    * Bildauftrag: Porträt aus dem erzeugten Aussehen.
    * Die Angaben stammen aus der Beschreibung des Spielers, nicht aus dem Nichts.
    */
-  function portraitBrief(world, character) {
+  function portraitBrief(world, character, extra = {}) {
     const look = character?.appearance || {};
     const head = look.head || {};
     const body = look.body || {};
@@ -11170,9 +11310,12 @@ const Character = (() => {
       .map(([label, entry]) => `- ${label}: ${entry.name}`);
 
     return [
-      'Erzeuge ein Porträtbild einer einzelnen Spielfigur.',
+      // Eine Figur der Welt ist keine Spielfigur. `figureBrief` ersetzt die
+      // Zeile; alles andere bleibt wörtlich dasselbe.
+      extra.headline || 'Erzeuge ein Porträtbild einer einzelnen Spielfigur.',
       '',
-      `Figur: ${character?.name || 'unbenannt'}`,
+      `Figur: ${extra.name || character?.name || 'unbenannt'}`,
+      ...(extra.lines || []),
       // Die Rasse ist für das Gesicht entscheidend und stand hier früher als
       // „Wesen" – dort landete aber der Beruf. Beides getrennt ausgeben.
       character?.race ? `Rasse: ${character.race}` : '',
@@ -11199,6 +11342,43 @@ const Character = (() => {
       // Leere Angaben würden im Bild-Prompt nur Störzeilen hinterlassen
       .filter((line, index, all) => line.trim() || (all[index - 1] || '').trim())
       .join('\n');
+  }
+
+  /**
+   * Bildauftrag für eine Figur der Welt.
+   *
+   * Dieselben Bildregeln wie beim Spielerporträt – nur sind die Angaben oft
+   * dünner: Solange eine Figur nicht ausgearbeitet ist, gibt es kein Aussehen.
+   * Dann trägt das Bild, was es gibt: Rolle, Bezeichnung und das, was sie
+   * trägt. Ein leerer Auftrag entsteht nie, sonst malt das Modell irgendwen.
+   */
+  function figureBrief(world, person) {
+    const txt = (v) => (v ? String(v).trim() : '');
+    const title = World.personName(person);
+    const label = txt(person?.label);
+    const role = txt(person?.role);
+    const concept = txt(person?.concept);
+    const look = World.lookBits(person) || '';
+    const dress = World.dressBits(person, 3) || '';
+
+    const lines = [];
+    // Die Bezeichnung vor dem Namen: „die Barkeeperin" sagt dem Bildmodell
+    // mehr als „Mira", und sie steht ohnehin schon auf dem Schild.
+    if (label && label.toLowerCase() !== title.toLowerCase()) lines.push(`- Bezeichnung: ${label}`);
+    if (role && role.toLowerCase() !== label.toLowerCase()) lines.push(`- Rolle: ${role}`);
+    if (concept) lines.push(`- Kurz: ${Lore.shorten(concept.split(/[,.;–—]/)[0], 70)}`);
+    if (look) lines.push(`- Aussehen: ${look}`);
+    if (dress) lines.push(`- Getragen: ${dress}`);
+
+    return portraitBrief(
+      world,
+      { name: title, appearance: person?.appearance || {}, equipment: person?.equipment || {} },
+      {
+        headline: 'Erzeuge ein Porträtbild einer Nebenfigur dieser Welt.',
+        name: title,
+        lines,
+      },
+    );
   }
 
   /**
@@ -11289,7 +11469,7 @@ const Character = (() => {
       .join('\n');
   }
 
-  return { KEY, all, load, save, brief, nameBrief, read, portraitBrief, sceneBrief, ohneRede };
+  return { KEY, all, load, save, brief, nameBrief, read, portraitBrief, figureBrief, sceneBrief, ohneRede };
 })();
 
 /* ═══════════════════ Karte ═══════════════════ */
@@ -12229,9 +12409,11 @@ const Play = (() => {
   // Ob der Auftakt schon im Weltstand steht – der Datenpfleger läuft einmal
   let openingWritten = false;
 
-  // Deckel für die Aufrufe eines Zuges. Eine Welt darf viel schreiben,
-  // ein Zug nicht: lange Antworten heißen lange Wartezeit.
-  const TURN_TOKENS = 700;
+  // Deckel für die Aufrufe eines Zuges. Die Höhe kommt aus der eingestellten
+  // Länge (Optionen → Text → Länge): ein Auftrag über dreißig Sätze darf nicht
+  // an einem Deckel für fünf scheitern. Die alten festen 700 waren rund das
+  // Zehnfache der damaligen Vorgabe – daran ist die Rechnung ausgerichtet.
+  const turnTokens = () => Erzaehl.tokens();
   // Der Datenpfleger trägt jetzt auch Erinnerungen ein – dafür braucht er Platz
   const KEEPER_TOKENS = 1400;
   // So viele Züge gehen wörtlich in den Prompt. Zu knapp gewählt, fiel der
@@ -12414,6 +12596,187 @@ const Play = (() => {
     return blocks;
   }
 
+  /* ── Figurengesichter ── */
+
+  // Bilddaten je Figur, einmal gelesen. Während des Streamens wird der Absatz
+  // alle 60 ms neu gesetzt – ohne diesen Merker läse jede Zeile die Bildbank.
+  const personFaces = new Map();
+  // Für welchen Schlüssel läuft gerade ein Ladevorgang?
+  const personFaceBusy = new Set();
+  // Achtung: `faceCache` weiter unten ist der Merker des *Spielerporträts*.
+  // Dieser hier gehört den Figuren – ein Bild je Person statt eines je Welt.
+
+  /** Zwei Anfangsbuchstaben für das Platzhalterbild */
+  function faceInitials(value) {
+    return String(value || '?')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0].toUpperCase())
+      .join('') || '?';
+  }
+
+  /** Bildschlüssel einer Figur – eigener Namensraum neben dem Spielerporträt */
+  function personPortraitKey(person, mitWelt = null) {
+    const w = mitWelt || world;
+    if (!w || !person?.id) return '';
+    return `face:${w.id || w.name}:${person.id}`;
+  }
+
+  /**
+   * Person zu einem Namen im Absatz.
+   *
+   * Im Absatz steht der Name, den die Spielleitung benutzt hat – bekannter
+   * Name oder Bezeichnung („die Barkeeperin"). Beides steht in `worteVon`.
+   */
+  function personFor(who) {
+    const needle = String(who || '').trim().toLowerCase();
+    if (!needle) return null;
+    const list = (world?.persons || []).filter((p) => p && p.id);
+    // Erst am eigenen Ort suchen: zwei Müller in zwei Dörfern sind zwei Leute.
+    const here = list.filter((p) => String(p.place || '').toLowerCase() === String(player?.place || '').toLowerCase());
+    for (const pool of [here, list]) {
+      for (const person of pool) {
+        if (worteVon(person).includes(needle)) return person;
+        if (World.personName(person).toLowerCase() === needle) return person;
+      }
+    }
+    return null;
+  }
+
+  /** Wer in diesem Absatz wörtliche Rede hat – in der Reihenfolge des Absatzes */
+  function speakersIn(value) {
+    const out = [];
+    for (const block of parseTurn(value)) {
+      if (block.type !== 'speech' || !block.who) continue;
+      const person = personFor(block.who);
+      if (person && !out.some((p) => p.id === person.id)) out.push(person);
+    }
+    return out;
+  }
+
+  /**
+   * Bild einer Figur: aus dem Merker, sonst aus dem Speicher – und wenn es
+   * keines gibt, wird es gezeichnet. Gibt '' zurück, wenn (noch) keines da ist.
+   *
+   * Zeichnen darf nur, wessen Name dem Spieler bekannt ist. Eine Figur, die
+   * noch keinen Namen hat, bekommt kein Gesicht – sonst wäre das Bild der
+   * Namensverräter, den die Spielleitung nicht sein darf.
+   */
+  async function portraitFor(person) {
+    const key = personPortraitKey(person);
+    if (!key) return '';
+    if (personFaces.has(key)) return personFaces.get(key);
+
+    const have = await Images.load(key);
+    if (have) {
+      personFaces.set(key, have);
+      return have;
+    }
+    if (!World.nameKnown(person)) return '';
+
+    // Ein Auftrag je Figur, auch wenn zwei Zeilen gleichzeitig fragen.
+    if (personFaceBusy.has(key)) return '';
+    personFaceBusy.add(key);
+    try {
+      const dataUrl = await Ai.image(App.settings(), Character.figureBrief(world, person));
+      if (dataUrl) {
+        await Images.save(key, dataUrl);
+        personFaces.set(key, dataUrl);
+        // Die Sprechzeile stand schon, als das Bild noch fehlte – sie muss
+        // jetzt nachziehen. Ohne das bliebe der Platzhalter stehen, weil der
+        // Absatz nicht noch einmal gesetzt wird.
+        refreshFaces();
+        return dataUrl;
+      }
+    } catch (error) {
+      // Ein fehlendes Bild darf den Zug nicht stören – im Chat steht der Grund.
+      console.warn('Figurenbild:', error?.message || error);
+    } finally {
+      personFaceBusy.delete(key);
+    }
+    return '';
+  }
+
+  /**
+   * Bildfeld links an einer Sprechzeile.
+   *
+   * Es wird sofort gesetzt: Bild aus dem Merker oder Platzhalter mit Initialen.
+   * Fehlt das Bild, läuft das Laden im Hintergrund und tauscht nur diesen
+   * Knoten aus – der Absatz bleibt stehen, auch wenn er neu gesetzt wird.
+   */
+  function faceSlot(who) {
+    const person = personFor(who);
+    const box = document.createElement('span');
+    box.className = 'line__face';
+    box.setAttribute('aria-hidden', 'true');
+
+    const title = person ? World.personTitle(person) : String(who || '');
+    const key = person ? personPortraitKey(person) : '';
+    const have = key ? personFaces.get(key) : '';
+
+    const malen = (src) => {
+      if (src) {
+        const img = document.createElement('img');
+        img.className = 'line__faceimg';
+        img.alt = '';
+        img.src = src;
+        box.replaceChildren(img);
+      } else {
+        box.textContent = faceInitials(title);
+      }
+    };
+
+    malen(have);
+    // Der Schlüssel bleibt am Knoten: `refreshFaces` findet so die Zeile
+    // wieder, wenn das Bild erst nach dem Setzen fertig wird.
+    if (key) box.dataset.face = key;
+
+    if (person && !have && key && !personFaceBusy.has(key)) {
+      portraitFor(person).catch(() => {});
+    }
+    return box;
+  }
+
+  /**
+   * Alle sichtbaren Sprechzeilen mit ihren Bildern versorgen.
+   *
+   * Der Absatz wird gesetzt, bevor die Bilder fertig sind. Ohne diesen
+   * Durchlauf bliebe der Platzhalter stehen, bis der Chat neu aufgebaut wird.
+   */
+  function refreshFaces() {
+    const chat = node('play-chat');
+    if (!chat) return;
+    for (const box of chat.querySelectorAll('.line__face[data-face]')) {
+      const src = personFaces.get(box.dataset.face);
+      if (!src || box.querySelector('img')) continue;
+      const img = document.createElement('img');
+      img.className = 'line__faceimg';
+      img.alt = '';
+      img.src = src;
+      box.replaceChildren(img);
+    }
+  }
+
+  /**
+   * Nach dem Zug: Gesichter für alle, die im Absatz gesprochen haben.
+   *
+   * Bewusst ohne Deckel: Werden zwei Figuren in einem Zug vorgestellt und
+   * reden beide, bekommen beide ihr Bild. Der Zug ist längst zu Ende – die
+   * Bilder entstehen im Hintergrund.
+   */
+  async function portraitsForTurn(value) {
+    const wer = speakersIn(value);
+    for (const person of wer) {
+      // Nacheinander: Bilddienste mögen keine Salve gleichzeitiger Anfragen.
+      await portraitFor(person).catch(() => {});
+    }
+    // Was schon da war, steht jetzt in den Zeilen; der Rest kommt nach, sobald
+    // der Bilddienst geantwortet hat.
+    refreshFaces();
+    return wer.length;
+  }
+
   /** Einen Absatz als Zeilen aus Handlung und Rede setzen */
   function paintTurn(body, value) {
     const blocks = parseTurn(value);
@@ -12429,6 +12792,9 @@ const Play = (() => {
         row.textContent = block.text;
       } else {
         if (block.who) {
+          // Bild links am Namen. Auch ohne bekanntes Gesicht steht hier der
+          // Platzhalter – die Zeile springt nicht, wenn das Bild später kommt.
+          row.append(faceSlot(block.who));
           const who = document.createElement('span');
           who.className = 'line__who';
           who.textContent = block.who;
@@ -14529,6 +14895,11 @@ const Play = (() => {
   function worldText() {
     const lines = [];
     if (world.tagline) lines.push(world.tagline);
+    // Das Rückgrat kommt zuerst und ungekürzt: Ohne Hook und Konflikt muss die
+    // Erzählung raten, worum es geht – und füllt die Lücke mit Atmosphäre.
+    // Die Vorgeschichte darf dafür gekürzt werden, sie erklärt nur, wie es kam.
+    if (world.hook) lines.push(`So empfängt dich diese Welt: ${world.hook}`);
+    if (world.conflict) lines.push(`Worum es geht: ${world.conflict}`);
     if (world.description) lines.push(Lore.shorten(world.description, 700));
     const facts = [
       world.genre && `Genre: ${world.genre}`,
@@ -15404,7 +15775,9 @@ const Play = (() => {
       '',
       '## Deine Aufgabe',
       'Erzähle, was aus der Handlung der Spielfigur folgt. Handle ihre Absicht wohlwollend und konkret ab.',
-      'Antworte mit zwei bis fünf Sätzen fortlaufender Prosa. Keine Überschriften, keine Aufzählung, kein JSON, keine Werte.',
+      `Antworte mit ${Erzaehl.saetze(null, true)} fortlaufender Prosa. Keine Überschriften, keine Aufzählung, kein JSON, keine Werte.`,
+      'Schöpfe die Länge aus: Geräusche, Gerüche, Licht, kleine Bewegungen, die Sprache der Anwesenden. Kein Satz darf nur Wiederholung des Vorigen sein.',
+      'Lass Figuren sprechen und handeln, statt über sie zu berichten. Ein Absatz ohne eine einzige Regung der Anwesenden ist zu dünn.',
       'Führe die Figur nicht selbst durch Taten, die ihr nicht befohlen wurden.',
       'Eine offene Aufgabe löst nur, was die Spielfigur selbst tut oder was der Absatz zeigt. Die Behauptung einer Figur, die Sache sei erledigt, löst sie nicht – sie ist eine Aussage, keine Tatsache.',
       'Ende offen: eine Beobachtung, eine Frage, eine sich ankündigende Gefahr – keine Aufforderung im Befehlston.',
@@ -15475,7 +15848,7 @@ const Play = (() => {
     parts.push(
       '',
       '## Deine Aufgabe',
-      'Schreibe den Auftakt: vier bis sechs Sätze Prosa. Setze den Ort mit seinen Sinnen (Licht, Klang, Geruch), verankere die Figur in ihrer Umgebung und biete einen Anlass – jemand will etwas, etwas geschieht, eine Kleinigkeit fällt auf.',
+      `Schreibe den Auftakt: ${Erzaehl.auftakt()} Prosa. Setze den Ort mit seinen Sinnen (Licht, Klang, Geruch), verankere die Figur in ihrer Umgebung und biete einen Anlass – jemand will etwas, etwas geschieht, eine Kleinigkeit fällt auf.`,
       'Kein Bericht über die Vergangenheit, keine Zusammenfassung der Welt, keine Werte, kein JSON, keine Überschriften.',
       'Ende mit einer Situation, die eine Handlung nahelegt. Keine Frage an den Spieler.',
       '',
@@ -17557,7 +17930,7 @@ const Play = (() => {
           written += stück;
           handle.push(stück);
         },
-        { maxTokens: TURN_TOKENS, anchor: ERZAEHL_ANKER },
+        { maxTokens: turnTokens(), anchor: ERZAEHL_ANKER },
       );
       handle.done();
       // kind und label mitführen: sonst kennt der wiederhergestellte Chat
@@ -17830,7 +18203,7 @@ const Play = (() => {
       world.premise ? `Worum es ging: ${world.premise}` : '',
       `Ort: ${player?.place || world.startingPlace || 'unbekannt'}, Tag ${World.clockOf(world).day}.`,
       '',
-      'Schreibe den Abschluss: drei bis fünf Sätze, die erzählen, wie es dazu kam und',
+      `Schreibe den Abschluss: ${Erzaehl.auftakt()}, die erzählen, wie es dazu kam und`,
       'was danach geschieht. Kein Trost, keine Auferstehung, keine Rückfrage – der Tod',
       'ist endgültig. Sprich die Figur nicht in der zweiten Person an.',
       'Kein JSON, keine Überschrift, nur der Absatz.',
@@ -17932,7 +18305,7 @@ const Play = (() => {
 
     let epitaph = '';
     try {
-      const answer = await Ai.chat(App.settings(), epitaphPrompt(dying), { maxTokens: TURN_TOKENS });
+      const answer = await Ai.chat(App.settings(), epitaphPrompt(dying), { maxTokens: turnTokens() });
       epitaph = String(answer || '').trim();
     } catch (error) {
       console.warn('Abschluss gescheitert:', error?.message || error);
@@ -17961,7 +18334,7 @@ const Play = (() => {
   async function rescueFrom(dying) {
     let plan = null;
     try {
-      plan = await Ai.chatJson(App.settings(), rescuePrompt(dying), { maxTokens: TURN_TOKENS });
+      plan = await Ai.chatJson(App.settings(), rescuePrompt(dying), { maxTokens: turnTokens() });
     } catch (error) {
       console.warn('Ausweg gescheitert:', error?.message || error);
     }
@@ -18048,7 +18421,7 @@ const Play = (() => {
           prose += stück;
           handle.push(stück);
         },
-        { maxTokens: TURN_TOKENS, history: historyFor().slice(0, -1), anchor: ERZAEHL_ANKER },
+        { maxTokens: turnTokens(), history: historyFor().slice(0, -1), anchor: ERZAEHL_ANKER },
       );
       // Nur übernehmen, wenn wirklich Text kam: Sonst fällt ein bereits
       // gestreamter Absatz auf leer zurück – und die Buchhaltung prüft dann
@@ -18071,7 +18444,7 @@ const Play = (() => {
             App.settings(),
             redoPrompt(original, hits),
             () => {},
-            { maxTokens: TURN_TOKENS, anchor: ERZAEHL_ANKER },
+            { maxTokens: turnTokens(), anchor: ERZAEHL_ANKER },
           );
           const fresh = String(better?.content || '').trim();
           if (fresh) {
@@ -18154,7 +18527,7 @@ const Play = (() => {
               App.settings(),
               reworkPrompt(original, clash),
               () => {},
-              { maxTokens: TURN_TOKENS, anchor: ERZAEHL_ANKER },
+              { maxTokens: turnTokens(), anchor: ERZAEHL_ANKER },
             );
             const fresh = String(better?.content || '').trim();
             if (fresh) {
@@ -18225,6 +18598,11 @@ const Play = (() => {
     // Der Chronist läuft erst, wenn die Eingabe wieder frei ist – die
     // Antwort soll nicht auf ihn warten. Er schweigt ohnehin meistens.
     runChronicle().catch(() => {});
+
+    // Figurengesichter: alle, die im Absatz gesprochen haben. Bewusst ohne
+    // Deckel – werden zwei Figuren in einem Zug vorgestellt und reden beide,
+    // bekommen beide ihr Bild. Der Zug ist zu Ende, das läuft im Hintergrund.
+    portraitsForTurn(prose).catch(() => {});
 
     // Neu begegnete Figuren werden ausgearbeitet, damit Aussehen und Kleidung
     // stimmen – aber erst nach dem Zug und einzeln, nicht im Rudel.
@@ -18395,6 +18773,10 @@ const Play = (() => {
     showPrompt, showPromptFor, hidePrompt, character, showOriginal,
     openTrade, openTradeFor, closeTrade, tradeTab, tradeAct, fillTrade, tradePerson,
     checkFall,
+    // Figurengesichter: Bilddaten und Merker liegen in diesem Modul, der
+    // Verteiler der Oberfläche braucht sie für „Neu zeichnen".
+    faceKey(person, w) { return personPortraitKey(person, w); },
+    faceSet(key, src) { if (key && src) personFaces.set(key, src); },
   };
 })();
 
@@ -18600,6 +18982,7 @@ const App = (() => {
     // Regler-Anzeigen folgen den neuen Werten
     updateRangeOut('text.temperature', 'out-temp', 1);
     updateRangeOut('text.topP', 'out-topp', 2);
+    updateLengthOut();
     // Die Modell-Liste des alten Endpunkts gilt hier nicht mehr
     const list = form.querySelector('[data-model-list="text"]');
     if (list) {
@@ -18656,6 +19039,7 @@ const App = (() => {
     setField(form, 'text.systemPrompt', text.systemPrompt);
     setField(form, 'text.voicePrompt', text.voicePrompt);
     setField(form, 'text.maxTokens', text.maxTokens);
+    setField(form, 'text.length', Erzaehl.STUFEN.some((_, i) => i + 1 === Number(text.length)) ? text.length : Erzaehl.STANDARD);
     setField(form, 'text.topP', text.topP);
     setField(form, 'text.extraHeaders', text.extraHeaders);
     // Die Auswahl muss vor dem Setzen des Wertes gefüllt sein
@@ -18705,6 +19089,7 @@ const App = (() => {
     renderPresets();
     updateRangeOut('text.temperature', 'out-temp', 1);
     updateRangeOut('text.topP', 'out-topp', 2);
+    updateLengthOut();
     updateRangeOut('ui.scale', 'out-scale', 2);
     updateRangeOut('ui.radius', 'out-radius', 0);
     updateRangeOut('ui.effectStrength', 'out-fx', 0);
@@ -18878,6 +19263,17 @@ const App = (() => {
     updateRangeOut('text.temperature', 'out-temp', 1);
   }
 
+  /** Die Stufe als Wort: „normal (8–16 Sätze)" – die Zahl sagt niemandem etwas */
+  function updateLengthOut() {
+    const form = document.getElementById('form-options');
+    const out = document.getElementById('out-length');
+    const input = form?.elements.namedItem('text.length');
+    if (!out || !input) return;
+    const level = Math.min(Erzaehl.STUFEN.length, Math.max(1, Math.round(Number(input.value) || Erzaehl.STANDARD)));
+    const stufe = Erzaehl.STUFEN[level - 1];
+    out.textContent = `${stufe.label} (${stufe.saetze[0]}–${stufe.saetze[1]} Sätze)`;
+  }
+
   function readForm() {
     const form = document.getElementById('form-options');
     const value = (name) => form.elements.namedItem(name)?.value ?? '';
@@ -18896,6 +19292,8 @@ const App = (() => {
         systemPrompt: value('text.systemPrompt').trim(),
         voicePrompt: value('text.voicePrompt').trim(),
         maxTokens: Math.max(0, Math.round(Number(value('text.maxTokens')) || 0)),
+        // Länge der Absätze: Stufe 1–6. Fehlt der Regler, bleibt es bei der Vorgabe.
+        length: Math.min(6, Math.max(1, Math.round(num('text.length', Erzaehl.STANDARD)))),
         topP: Math.min(1, Math.max(0, num('text.topP', 1))),
         extraHeaders: value('text.extraHeaders').trim(),
       },
@@ -19251,6 +19649,59 @@ const App = (() => {
     el.textContent = text;
     el.classList.toggle('status--ok', kind === 'ok');
     el.classList.toggle('status--err', kind === 'err');
+    el.classList.toggle('status--busy', kind === 'busy');
+  }
+
+  /* ── Fortschritt beim Weltbau ── */
+
+  // Nur ein Lauf gleichzeitig: Ein zweiter Klick erzeugte sonst eine zweite
+  // Welt, und alle bis auf die letzte landen im Papierkorb – bezahlt beim
+  // Anbieter, ohne dass je etwas davon sichtbar wird.
+  let worldBusy = false;
+
+  // Jeder Lauf bekommt eine Nummer. Was danach sichtbar wird, gehört nur dem
+  // jüngsten Lauf – ein älterer darf ihn nicht überschreiben.
+  let lastWorldRun = 0;
+
+  const PROGRESS_LABEL_BUSY = 'Welt entsteht …';
+  const PROGRESS_LABEL_IDLE = 'Welt erschaffen';
+
+  function setWorldProgress(percent, label) {
+    const box = document.getElementById('progress-world');
+    const fill = document.getElementById('progress-world-fill');
+    const text = document.getElementById('progress-world-label');
+    const track = box?.querySelector('.progress__track');
+    if (!box || !fill || !text || !track) return;
+
+    const wert = Math.max(0, Math.min(100, Math.round(percent)));
+    box.hidden = false;
+    fill.style.width = `${wert}%`;
+    // Solange kein Schritt abgeschlossen ist, atmet der Balken – so sieht man,
+    // dass gerechnet wird, und nicht, dass die App steht.
+    fill.classList.toggle('progress__fill--warten', wert > 0 && wert < 100);
+    track.setAttribute('aria-valuenow', String(wert));
+    text.textContent = label || '';
+  }
+
+  function clearWorldProgress() {
+    const box = document.getElementById('progress-world');
+    const fill = document.getElementById('progress-world-fill');
+    const track = box?.querySelector('.progress__track');
+    if (box) box.hidden = true;
+    if (fill) {
+      fill.style.width = '0%';
+      fill.classList.remove('progress__fill--warten');
+    }
+    track?.setAttribute('aria-valuenow', '0');
+  }
+
+  function setWorldBusy(busy) {
+    worldBusy = busy;
+    const button = document.getElementById('world-create');
+    if (!button) return;
+    button.disabled = busy;
+    button.setAttribute('aria-busy', busy ? 'true' : 'false');
+    button.textContent = busy ? PROGRESS_LABEL_BUSY : PROGRESS_LABEL_IDLE;
   }
 
   /**
@@ -19319,8 +19770,116 @@ const App = (() => {
     }
   }
 
+  /**
+   * Einträge entfernen, die einer Welt nicht guttun.
+   *
+   * Läuft nach der Erzeugung, gegen das Rückgrat der Welt. Der Lauf ist
+   * billig und darf scheitern: Fällt er aus, bleibt die Welt wie sie ist –
+   * eine ungeprüfte Welt ist besser als keine.
+   */
+  async function cleanWorld(schema, options = {}) {
+    // Eigener Helfer: `text` gibt es nur im KI-Modul, nicht hier.
+    const plain = (value) => (typeof value === 'string' ? value.trim() : '');
+    if (!schema.hook && !schema.conflict) return { world: schema, removed: [] };
+    if (!schema.persons.length && !schema.places.length) return { world: schema, removed: [] };
+
+    let answer = null;
+    try {
+      answer = await Ai.chatJson(settings, World.briefClean(schema), { temperature: 0.2 });
+    } catch (error) {
+      // `melden` nur für die Prüfläufe: Im Spiel bleibt die Welt stehen,
+      // wenn der zweite Durchgang ausfällt – eine ungeprüfte Welt ist besser
+      // als keine. Beim Testen will man dagegen den Grund sehen. Damit ein
+      // Ausfall nicht ganz unsichtbar bleibt, steht er in der Konsole.
+      if (options.melden) throw error;
+      console.warn('Kohärenz-Lauf übersprungen:', error && error.message);
+      return { world: schema, removed: [] };
+    }
+
+    const doomed = (Array.isArray(answer?.remove) ? answer.remove : [])
+      .map((entry) => plain(entry).toLowerCase())
+      .filter(Boolean);
+    if (!doomed.length) return { world: schema, removed: [] };
+
+    const key = (line) => plain(line).toLowerCase();
+    const tags = (entry) => [
+      key(entry.label),
+      key(entry.name),
+      key(entry.concept),
+      key(entry.role),
+      key(entry.description),
+    ].filter(Boolean);
+
+    const hit = (entry) => {
+      const own = tags(entry);
+      return doomed.some((line) => own.some((own) => own && (line === own || line.includes(own) || own.includes(line))));
+    };
+
+    // Zwei Dinge sind unantastbar: der Startort (ohne ihn ist die Welt nicht
+    // betretbar) und die Figuren, die dort stehen (ohne sie steht der Spieler
+    // im leeren Raum). Ein Kreisschluss wäre es, jeden Ort zu schützen, an dem
+    // irgendwer steht – dann wäre der Ort der entfernten Figur auch geschützt.
+    const bewohnt = new Set();
+    for (const person of schema.persons) if (person.place) bewohnt.add(key(person.place));
+    const start = key(schema.startingPlace);
+    // Figuren am Startort bleiben, auch wenn sie genannt wurden: Sonst beginnt
+    // das Spiel an einem Ort, an dem niemand ist.
+    const bleibtAmStart = (person) => Boolean(start) && key(person.place) === start;
+
+    const removed = [];
+    const keepPeople = [];
+    for (const person of schema.persons) {
+      if (hit(person) && !bleibtAmStart(person)) removed.push(`Person ${person.label || person.concept || '–'}`);
+      else keepPeople.push(person);
+    }
+
+    // Ein Ort, an dem nach der Auswahl noch jemand steht, bleibt – sonst hat
+    // die Karte eine Person ohne Boden unter den Füßen. Nach dem Entfernen
+    // der Figuren gerechnet, nicht davor.
+    const nochBewohnt = new Set();
+    for (const person of keepPeople) if (person.place) nochBewohnt.add(key(person.place));
+
+    const keepPlaces = [];
+    for (const place of schema.places) {
+      const needed = key(place.name) === start || nochBewohnt.has(key(place.name));
+      if (hit(place) && !needed) removed.push(`Ort ${place.name}`);
+      else keepPlaces.push(place);
+    }
+
+    const keepMarks = [];
+    for (const mark of schema.landmarks) {
+      if (hit(mark) && !nochBewohnt.has(key(mark.place))) removed.push(`Wahrzeichen ${mark.name}`);
+      else keepMarks.push(mark);
+    }
+
+    if (!removed.length) return { world: schema, removed: [] };
+
+    // Aufgaben, die auf einen entfernten Eintrag verweisen, verlieren ihren
+    // Bezug – sie bleiben stehen, aber ohne Ort oder Person, die es gibt.
+    const world = {
+      ...schema,
+      persons: keepPeople,
+      places: keepPlaces,
+      landmarks: keepMarks,
+    };
+    world.quests = schema.quests.filter((quest) => {
+      const at = key(quest.place);
+      return !at || keepPlaces.some((place) => key(place.name) === at) || anchored.has(at);
+    });
+    return { world, removed };
+  }
+
   async function submitWorld(event) {
     event.preventDefault();
+
+    // Ein laufender Bau darf nicht ein zweites Mal starten. Der Knopf ist
+    // gesperrt, aber die Eingabetaste im Formular löst `submit` trotzdem aus –
+    // deshalb steht die Sperre auch hier.
+    if (worldBusy) {
+      setWorldStatus('eine Welt entsteht bereits …', 'busy');
+      return;
+    }
+
     const world = readWorldForm();
 
     if (!world.premise.trim() && !world.name.trim()) {
@@ -19328,35 +19887,66 @@ const App = (() => {
       return;
     }
 
+    const run = ++lastWorldRun;
+    const jung = () => run === lastWorldRun;
+
+    setWorldBusy(true);
+    setWorldProgress(8, 'Schicke den Auftrag …');
     setWorldStatus('erzeuge Welt und Karte…', 'busy');
+
     try {
-      const data = await Ai.chatJson(settings, buildWorldBrief(world));
-      // Steht schon ein Entwurf zur Vorschau, erbt der neue dessen Kennung.
-      // Er ersetzt ihn damit, statt einen zweiten anzulegen.
-      const schema = World.normalize(data, { ...world, id: draftId });
+      // Der Weltbau verträgt weniger Einfallsreichtum als das Erzählen: Hier
+      // entsteht eine Datenstruktur, kein Text. Zu viel Streuung erzeugt
+      // Einträge, die nach Rätsel klingen, aber nichts bedeuten.
+      const raw = await Ai.chatJson(settings, buildWorldBrief(world), { temperature: 0.6 });
+      if (!jung()) return;
+
+      setWorldProgress(45, 'Baue Orte, Figuren und Karte …');
+      const schema = World.normalize(raw, { ...world, id: draftId });
 
       if (!schema.places.length && !schema.regions.length) {
         throw new Error('Antwort enthielt keine Orte – bitte erneut versuchen');
       }
 
-      draftId = schema.id;
-      World.save(schema);
-      shownWorld = schema;
-      MapUI.show(schema);
+      // Zweiter Durchgang: Einträge, die nur nach Rätsel klingen und zur Welt
+      // nichts beitragen, werden benannt und entfernt. Fällt er aus, bleibt
+      // die Welt stehen – geprüft ist besser, ungeprüft spielbar bleibt besser.
+      setWorldProgress(62, 'Prüfe die Welt auf Stimmigkeit …');
+      setWorldStatus('prüfe die Welt auf Stimmigkeit…', 'busy');
+      const cleaned = await cleanWorld(schema);
+      if (!jung()) return;
+
+      const final = cleaned.world;
+
+      draftId = final.id;
+      World.save(final);
+      shownWorld = final;
+      MapUI.show(final);
 
       // Archiv sofort anlegen: Orte, Personen, Aufgaben, Regionen mit Tags
+      setWorldProgress(85, 'Lege Weltarchiv an …');
       setWorldStatus('lege Weltarchiv an…', 'busy');
-      const archive = await Keeper.syncWorld(schema);
+      const archive = await Keeper.syncWorld(final);
+      if (!jung()) return;
 
       // Erst die Welt zeigen – der Nutzer entscheidet, ob er damit weitermacht
-      showPreview(schema);
+      setWorldProgress(100, 'Fertig');
+      showPreview(final);
       setWorldStatus('', '');
       toast(
         `Welt erschaffen · ${archive.written} Archiv-Einträge` +
-          (archive.retired ? ` · ${archive.retired} überholt` : ''),
+          (archive.retired ? ` · ${archive.retired} überholt` : '') +
+          (cleaned.removed.length ? ` · ${cleaned.removed.length} unpassend entfernt` : ''),
       );
     } catch (error) {
-      setWorldStatus(`✗ ${reasonOf(error)}`, 'err');
+      if (jung()) setWorldStatus(`✗ ${reasonOf(error)}`, 'err');
+    } finally {
+      // Nur der jüngste Lauf räumt die Anzeige ab – ein älterer darf dem
+      // laufenden nicht den Balken unter den Füßen wegziehen.
+      if (jung()) {
+        setWorldBusy(false);
+        clearWorldProgress();
+      }
     }
   }
 
@@ -19666,8 +20256,14 @@ const App = (() => {
     }
     textNode.textContent = parts.join('\n\n');
 
-    // Profilbild: vorhandenes KI-Bild, sonst Initialen
-    showAvatar(avatar, title, type === 'player' ? portraitKey(currentWorld()) : '');
+    // Profilbild: vorhandenes KI-Bild, sonst Initialen. Figuren haben ihr
+    // eigenes Bild; es entsteht erst, wenn der Name gefallen ist.
+    const facePerson = type === 'person' ? item : null;
+    showAvatar(
+      avatar,
+      title,
+      facePerson ? Play.faceKey(facePerson) : (type === 'player' ? portraitKey(currentWorld()) : ''),
+    );
 
     // Personen ohne Details können hier ausgearbeitet werden – aber nur,
     // wenn man sie getroffen hat. Über jemanden, dem man nie begegnet ist,
@@ -19679,6 +20275,17 @@ const App = (() => {
       action.dataset.id = needed ? item.id : '';
       action.disabled = false;
       action.textContent = 'Person ausarbeiten';
+    }
+
+    // Ein neues Gesicht für eine Figur. Nur wenn der Name bekannt ist – sonst
+    // hinge an einem Bild, was die Spielleitung noch nicht sagen darf.
+    const face = document.getElementById('sheet-face');
+    if (face) {
+      const can = type === 'person' && World.nameKnown(item);
+      face.hidden = !can;
+      face.dataset.id = can ? item.id : '';
+      face.disabled = false;
+      face.textContent = 'Neu zeichnen';
     }
 
     // Der Handelsknopf: nur bei einer Figur mit Sortiment, und nur wenn man
@@ -19771,6 +20378,49 @@ const App = (() => {
       lines.push(`Erlebt\n${rows.join('\n')}`);
     }
     return lines;
+  }
+
+  /**
+   * Ein neues Gesicht für eine Figur zeichnen lassen.
+   *
+   * Das alte Bild wird verworfen, nicht danebengelegt: „Neu zeichnen" heißt
+   * ersetzen. Der Merker des Chats muss mit – sonst zeigten die Sprechzeilen
+   * weiter das alte Gesicht, bis die Seite neu geladen wird.
+   */
+  async function redrawFace(id) {
+    const world = currentWorld();
+    const person = world?.persons.find((p) => p.id === id);
+    if (!world || !person) return;
+    if (!World.nameKnown(person)) {
+      toast('Ohne Namen kein Gesicht – erst muss der Name fallen.');
+      return;
+    }
+
+    const key = Play.faceKey(person);
+    if (!key) return;
+
+    const button = document.getElementById('sheet-face');
+    const label = button?.textContent;
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'zeichne…';
+    }
+
+    try {
+      const dataUrl = await Ai.image(App.settings(), Character.figureBrief(world, person));
+      if (!dataUrl) throw new Error('Der Bilddienst hat nichts geliefert.');
+      await Images.save(key, dataUrl);
+      Play.faceSet(key, dataUrl);
+      openSheet('person', id);
+      toast(`${World.personName(person)}: neues Gesicht`);
+    } catch (error) {
+      toast(`✗ ${error.message}`);
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = label;
+      }
+    }
   }
 
   /**
@@ -19974,7 +20624,15 @@ const App = (() => {
 
     const description = document.getElementById('preview-description');
     if (description) {
-      description.textContent = world.description || 'Keine Beschreibung vorhanden.';
+      // Erst das Rückgrat, dann die Vorgeschichte: Worum es geht, steht vor
+      // dem, wie es dazu kam – beim Lesen wie beim Spielen.
+      description.textContent = [
+        world.hook ? `So empfängt dich diese Welt: ${world.hook}` : '',
+        world.conflict ? `Worum es geht: ${world.conflict}` : '',
+        world.description || '',
+      ]
+        .filter(Boolean)
+        .join('\n\n') || 'Keine Beschreibung vorhanden.';
     }
 
     // Eckdaten als Beschriftung/Wert-Paare
@@ -21481,8 +22139,11 @@ const App = (() => {
         openSheet(target.dataset.entity, target.dataset.id);
         break;
       case 'detail':
-        if (target.dataset.id) detailPerson(target.dataset.id);
-        break;
+         if (target.dataset.id) detailPerson(target.dataset.id);
+         break;
+      case 'face':
+         if (value === 'redraw' && target.dataset.id) redrawFace(target.dataset.id);
+         break;
       case 'use-item':
         useItem(target.dataset.name || '');
         break;
@@ -21628,6 +22289,8 @@ const App = (() => {
       }
       form.elements.namedItem('text.temperature')
         ?.addEventListener('input', updateTempOut);
+      form.elements.namedItem('text.length')
+        ?.addEventListener('input', updateLengthOut);
       form.elements.namedItem('text.topP')
         ?.addEventListener('input', () => updateRangeOut('text.topP', 'out-topp', 2));
 

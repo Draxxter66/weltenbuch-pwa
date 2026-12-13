@@ -76,6 +76,36 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      # `cap add android` legt die Hülle mit dem Capacitor-Standardsymbol an.
+      # Die Buch-Icons aus icons/ landen nur im Web-Teil (app/www) und tauchen
+      # im Launcher nie auf. Deshalb hier die fertigen Launcher-Symbole aus
+      # app/icons/ über die erzeugten Standardbilder legen.
+      - name: Launcher-Symbol setzen
+        working-directory: app
+        run: |
+          set -e
+          RES="android/app/src/main/res"
+          test -d "$RES" || { echo "::error::res-Verzeichnis fehlt"; exit 1; }
+          mkdir -p "$RES/mipmap-anydpi-v26"
+          for datei in icons/mipmap-*.png; do
+            name=$(basename "$datei")
+            dichte=${name%%_*}
+            rest=${name#*_}
+            ziel="$RES/$dichte"
+            mkdir -p "$ziel"
+            cp "$datei" "$ziel/$rest"
+          done
+          # Die randlosen 512er sind nur Vorlagen für Capacitors Asset-Werkzeug;
+          # als mipmap würden sie eine Dichte mit falscher Größe überschreiben.
+          cp icons/ic_launcher.xml icons/ic_launcher_round.xml "$RES/mipmap-anydpi-v26/"
+          echo "--- gesetzte Symbole ---"
+          find "$RES" -name 'ic_launcher*' | sort
+          # Gegenprobe: Ohne diese Dateien bliebe das Standardsymbol stehen.
+          test -f "$RES/mipmap-anydpi-v26/ic_launcher.xml" \
+            || { echo "::error::ic_launcher.xml fehlt"; exit 1; }
+          test -f "$RES/mipmap-xxxhdpi/ic_launcher.png" \
+            || { echo "::error::ic_launcher.png fehlt"; exit 1; }
+
       - name: APK bauen und signieren
         working-directory: app
         run: |

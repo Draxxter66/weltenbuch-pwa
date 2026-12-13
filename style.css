@@ -774,6 +774,64 @@ select.field__input {
 .status--err { color: #ff7b7b; }
 .status--busy { color: var(--accent); }
 
+/* Fortschritt einer laufenden Weltgenerierung */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* `hidden` muss auch gegen `display: flex` gewinnen */
+.progress[hidden] {
+  display: none;
+}
+
+.progress__track {
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--input);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.progress__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 400ms ease;
+}
+
+.progress__label {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+/* Der Balken läuft weiter, solange das Modell rechnet – so bleibt sichtbar,
+   dass die App arbeitet, auch wenn kein Schritt abgeschlossen wird. */
+.progress__fill--warten {
+  animation: warten 1.6s ease-in-out infinite;
+}
+
+@keyframes warten {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+body.reduce-motion .progress__fill {
+  transition: none;
+}
+
+body.reduce-motion .progress__fill--warten {
+  animation: none;
+}
+
 .hint {
   font-size: 0.75rem;
   line-height: 1.5;
@@ -2589,6 +2647,48 @@ body.reduce-motion .btn--icon.is-busy svg {
 .line--speech {
   padding-left: 0.7rem;
   border-left: 2px solid var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.35rem;
+}
+
+/* Gesicht links am Sprecher. Ohne Bild stehen dort die Initialen – die Zeile
+   sieht in beiden Fällen gleich aus, damit der Absatz beim Nachladen nicht
+   springt. */
+.line__face {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.line__faceimg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: face-in 220ms ease-out;
+}
+
+@keyframes face-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line__faceimg { animation: none; }
 }
 
 .line__who {

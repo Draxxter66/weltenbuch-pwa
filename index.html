@@ -85,7 +85,7 @@
         </button>
       </nav>
 
-      <footer class="version">v1.6 · alle Daten bleiben lokal</footer>
+      <footer class="version">v1.8 · alle Daten bleiben lokal</footer>
     </section>
 
     <!-- ───────── Welt generieren ───────── -->
@@ -273,8 +273,23 @@
         </details>
 
         <div class="form__actions">
-          <button class="btn btn--primary" type="submit">Welt erschaffen</button>
+          <button class="btn btn--primary" type="submit" id="world-create">Welt erschaffen</button>
         </div>
+
+        <div class="progress" id="progress-world" hidden>
+          <div
+            class="progress__track"
+            role="progressbar"
+            aria-labelledby="progress-world-label"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <span class="progress__fill" id="progress-world-fill"></span>
+          </div>
+          <p class="progress__label" id="progress-world-label"></p>
+        </div>
+
         <p class="status" id="status-world" role="status" aria-live="polite"></p>
       </form>
     </section>
@@ -676,6 +691,13 @@
                     aria-label="Verfügbare Text-Modelle"></select>
             <span class="field__hint" id="model-hint-text">Mit dem Knopf die verfügbaren Modelle vom Anbieter abrufen.</span>
           </div>
+
+          <label class="field">
+            <span class="field__label">Länge der Absätze <output class="field__out" id="out-length">normal</output></span>
+            <input class="field__range" type="range" name="text.length"
+                   min="1" max="6" step="1" value="3">
+            <span class="field__hint">Wie viel die Spielleitung pro Zug schreibt – von knapp (2–4 Sätze) bis episch (28–50 Sätze). Gilt auch für den Auftakt.</span>
+          </label>
 
           <label class="field">
             <span class="field__label">Temperatur <output class="field__out" id="out-temp">0.8</output></span>
@@ -1144,6 +1166,7 @@
       <p class="sheet__text" id="sheet-text"></p>
       <ul class="sheet__links" id="sheet-links"></ul>
       <button class="btn btn--accent" type="button" id="sheet-action" data-action="detail" hidden></button>
+      <button class="btn" type="button" id="sheet-face" data-action="face:redraw" hidden>Neu zeichnen</button>
       <button class="btn" type="button" id="sheet-trade" data-action="trade:open-sheet" hidden></button>
       <button class="btn" type="button" data-action="sheet:close">Schließen</button>
     </div>
